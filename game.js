@@ -170,6 +170,34 @@ async function refreshSupporterStatus() {
   }
 }
 
+function isSignedInMember() {
+  return Boolean(
+    !isGuest &&
+    myPlayerId &&
+    myUsername &&
+    auth.currentUser &&
+    !auth.currentUser.isAnonymous
+  );
+}
+
+function buildCheckoutUrl(baseUrl) {
+  const targetUrl = new URL(String(baseUrl || '').trim());
+  if (targetUrl.protocol !== 'https:' && targetUrl.protocol !== 'http:') return null;
+  // Pass immutable Firebase UID + display username automatically so buyers never type it manually
+  targetUrl.searchParams.set('uid', myPlayerId);
+  targetUrl.searchParams.set('username', myUsername);
+  return targetUrl.toString();
+}
+
+function upgradeFromShop() {
+  closeShopBtn();
+  if (isGuest) {
+    upgradeGuest();
+  } else {
+    changeUsername();
+  }
+}
+
 function openExternalSupportUrl(url, label) {
   const trimmed = String(url || '').trim();
   const feedbackEl = document.getElementById('shop-feedback');
@@ -194,11 +222,28 @@ function openExternalSupportUrl(url, label) {
 }
 
 function openSupporterCheckout(currency) {
+  const feedbackEl = document.getElementById('shop-feedback');
+  if (!isSignedInMember()) {
+    if (feedbackEl) {
+      feedbackEl.textContent = 'Create or log in to an account first — your purchase links automatically to your account.';
+    }
+    return;
+  }
   const url = currency === 'inr' ? MONETIZATION_CONFIG.checkoutUrlINR : MONETIZATION_CONFIG.checkoutUrlUSD;
   const label = currency === 'inr'
     ? 'INR checkout (' + MONETIZATION_CONFIG.supporterPriceINR + ')'
     : 'USD checkout (' + MONETIZATION_CONFIG.supporterPriceUSD + ')';
-  openExternalSupportUrl(url, label);
+  if (!String(url || '').trim()) {
+    openExternalSupportUrl('', label);
+    return;
+  }
+  try {
+    const finalUrl = buildCheckoutUrl(url);
+    if (!finalUrl) return;
+    window.open(finalUrl, '_blank', 'noopener,noreferrer');
+  } catch (_) {
+    if (feedbackEl) feedbackEl.textContent = 'Invalid ' + label + ' URL in MONETIZATION_CONFIG.';
+  }
 }
 
 function openBuyMeACoffee() {
@@ -278,6 +323,24 @@ function renderShopModal() {
   }
   if (previewBanner) previewBanner.classList.toggle('hidden', !isPreviewingLocked);
   if (ctaRow) ctaRow.classList.toggle('hidden', isSupporter);
+
+  const accountBar = document.getElementById('shop-account-bar');
+  if (accountBar) {
+    if (isSupporter) {
+      accountBar.classList.add('hidden');
+    } else if (isSignedInMember()) {
+      accountBar.classList.remove('hidden', 'guest');
+      accountBar.innerHTML =
+        '<span>Links automatically to account: <strong>' + escapeHtml(myUsername) + '</strong></span>' +
+        '<span style="font-size:0.5rem;opacity:0.75">ID: ' + escapeHtml(myPlayerId.slice(0, 8)) + '…</span>';
+    } else {
+      accountBar.classList.remove('hidden');
+      accountBar.classList.add('guest');
+      accountBar.innerHTML =
+        '<span>Sign in to link your purchase automatically (no manual username typing).</span>' +
+        '<button class="shop-account-action" onclick="upgradeFromShop()">' + (isGuest ? 'Create Account' : 'Log In') + '</button>';
+    }
+  }
 
   const themesEl = document.getElementById('shop-themes-grid');
   if (themesEl) {

@@ -100,6 +100,8 @@
         <div id="shop-colors-row" class="shop-colors-row"></div>
       </div>
 
+      <div id="shop-account-bar" class="shop-account-bar"></div>
+
       <div id="shop-cta-row" class="shop-cta-row">
         <button class="shop-buy-btn usd" onclick="openSupporterCheckout('usd')">Unlock · $4.99 USD</button>
         <button class="shop-buy-btn inr" onclick="openSupporterCheckout('inr')">Unlock · ₹399 INR</button>
@@ -114,9 +116,12 @@
 
   <!-- ── Lobby Screen ───────────────────────────────────────────────── -->
   <div id="lobby-screen">
-    <button class="htp-trigger" onclick="openHTP()">how to play?</button>
-    <button id="lobby-sound-toggle" class="sound-toggle" onclick="toggleSound()"></button>
-    <button id="lobby-music-toggle" class="music-toggle" onclick="toggleMusic()"></button>
+    <div class="lobby-bottom-bar">
+      <button id="lobby-sound-toggle" class="sound-toggle bar-btn" onclick="toggleSound()"></button>
+      <button id="lobby-music-toggle" class="music-toggle bar-btn" onclick="toggleMusic()"></button>
+      <button id="lobby-coffee-btn" class="coffee-bar-btn bar-btn" onclick="openBuyMeACoffee()" title="Buy Me a Coffee">☕ Coffee</button>
+      <button class="htp-trigger bar-btn" onclick="openHTP()">how to play?</button>
+    </div>
     <div class="lobby-box">
       <div class="game-title">
         <span class="title-main">Tic · Tac · Toe</span>
@@ -242,7 +247,6 @@
 
         <div class="lobby-support-row">
           <button class="lobby-btn supporter-btn" onclick="openShop()">✦ Themes &amp; Flair <span class="btn-price">$4.99 · ₹399</span></button>
-          <button class="lobby-btn coffee-btn" onclick="openBuyMeACoffee()" title="Buy Me a Coffee">☕ Coffee</button>
         </div>
 
         <p id="lobby-error" class="lobby-error"></p>

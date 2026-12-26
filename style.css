@@ -962,22 +962,30 @@ button:hover { border-color: var(--text); color: var(--text); background: var(--
     overflow: hidden;
   }
 
-  .sound-toggle,
-  .music-toggle,
-  .htp-trigger {
+  .sound-toggle.in-game,
+  .htp-trigger.in-game {
     bottom: calc(10px + env(safe-area-inset-bottom));
     min-width: 104px;
     text-align: center;
     font-size: 0.6rem;
     padding: 8px 10px;
   }
-  .sound-toggle { left: 8px; }
-  .music-toggle { left: 50%; transform: translateX(-50%); }
-  .htp-trigger { right: 8px; }
-  .sound-toggle:hover,
-  .music-toggle:hover,
-  .htp-trigger:hover { transform: none; }
-  .music-toggle:hover { transform: translateX(-50%); }
+  .sound-toggle.in-game { left: 8px; }
+  .htp-trigger.in-game { right: 8px; }
+  .sound-toggle.in-game:hover,
+  .htp-trigger.in-game:hover { transform: none; }
+
+  .lobby-bottom-bar {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: calc(100% - 16px);
+    gap: 6px;
+  }
+  .lobby-bottom-bar .bar-btn {
+    font-size: 0.54rem;
+    letter-spacing: 0.05em;
+    padding: 9px 4px;
+  }
+  .lobby-bottom-bar .bar-btn:hover { transform: none; }
 
   #game-screen {
     height: 100dvh;
@@ -1077,6 +1085,86 @@ button:hover { border-color: var(--text); color: var(--text); background: var(--
   .htp-trigger.in-game { display: none; }
   .sound-toggle.in-game { display: none; }
   .htp-mobile-btn { display: inline-flex; }
+}
+
+/* ── Lobby Bottom Dock (SFX, Music, Coffee, How to Play) ────────────────── */
+#lobby-screen {
+  padding-bottom: 68px;
+}
+
+.lobby-bottom-bar {
+  position: fixed;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 640px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  z-index: 50;
+}
+
+.lobby-bottom-bar .bar-btn {
+  position: static;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 10px 8px;
+  border-radius: 4px;
+  background: var(--panel);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.coffee-bar-btn {
+  border: 1px solid rgba(255,180,77,0.45);
+  color: #ffb44d;
+  box-shadow: 0 0 12px rgba(255,180,77,0.1);
+}
+.coffee-bar-btn:hover {
+  border-color: #ffb44d;
+  background: rgba(255,180,77,0.1);
+  box-shadow: 0 0 20px rgba(255,180,77,0.2);
+  color: #ffb44d;
+  transform: translateY(-1px);
+}
+
+.shop-account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.58rem;
+  letter-spacing: 0.05em;
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-cell);
+  color: var(--muted);
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.shop-account-bar strong { color: var(--active-glow); }
+.shop-account-bar.guest {
+  border-color: rgba(255,77,77,0.4);
+  background: rgba(255,77,77,0.06);
+  color: var(--text);
+}
+.shop-account-action {
+  padding: 4px 10px;
+  font-size: 0.54rem;
+  border-color: var(--active-glow);
+  color: var(--active-glow);
 }
 
 /* ── Supporter Pack & Buy Me a Coffee ───────────────────────────────────── */
