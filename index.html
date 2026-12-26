@@ -63,6 +63,55 @@
     </div>
   </div>
 
+  <!-- ── Supporter Pack & Themes Modal ─────────────────────────────── -->
+  <div id="shop-modal" class="modal-backdrop hidden" onclick="closeShop(event)">
+    <div class="modal-box shop-modal-box">
+      <button class="modal-close" onclick="closeShopBtn()">✕</button>
+      <div class="shop-header">
+        <h2 class="modal-title" style="margin-bottom:4px">✦ Supporter Pack</h2>
+        <span class="shop-price-pill" id="shop-price-pill">$4.99 · ₹399</span>
+      </div>
+      <p class="shop-sub">One-time unlock · 100% cosmetic · zero pay-to-win. Click any locked item to preview it live.</p>
+
+      <div id="shop-status-bar" class="shop-status-bar"></div>
+      <div id="shop-preview-banner" class="shop-preview-banner hidden">
+        <span>Previewing locked cosmetic — closes back to your owned look</span>
+        <button class="shop-preview-reset" onclick="resetShopPreview()">Reset</button>
+      </div>
+
+      <div class="shop-section">
+        <div class="shop-section-title">Board Themes</div>
+        <div id="shop-themes-grid" class="shop-grid"></div>
+      </div>
+
+      <div class="shop-section">
+        <div class="shop-section-title">Mark Styles</div>
+        <div id="shop-marks-grid" class="shop-grid compact"></div>
+      </div>
+
+      <div class="shop-section">
+        <div class="shop-section-title">Sound Packs <span class="shop-hint">(click to sample)</span></div>
+        <div id="shop-sounds-grid" class="shop-grid compact"></div>
+      </div>
+
+      <div class="shop-section">
+        <div class="shop-section-title">Leaderboard &amp; Name Flair</div>
+        <div id="shop-flair-preview" class="shop-flair-preview"></div>
+        <div id="shop-colors-row" class="shop-colors-row"></div>
+      </div>
+
+      <div id="shop-cta-row" class="shop-cta-row">
+        <button class="shop-buy-btn usd" onclick="openSupporterCheckout('usd')">Unlock · $4.99 USD</button>
+        <button class="shop-buy-btn inr" onclick="openSupporterCheckout('inr')">Unlock · ₹399 INR</button>
+      </div>
+
+      <div class="shop-coffee-row">
+        <button class="shop-coffee-btn" onclick="openBuyMeACoffee()">☕ &nbsp;Just want to support? Buy Me a Coffee</button>
+      </div>
+      <p id="shop-feedback" class="shop-feedback"></p>
+    </div>
+  </div>
+
   <!-- ── Lobby Screen ───────────────────────────────────────────────── -->
   <div id="lobby-screen">
     <button class="htp-trigger" onclick="openHTP()">how to play?</button>
@@ -191,6 +240,11 @@
         <button class="lobby-btn leaderboard-btn" style="margin-top:10px" onclick="openLB()">🏆
           &nbsp;Leaderboard</button>
 
+        <div class="lobby-support-row">
+          <button class="lobby-btn supporter-btn" onclick="openShop()">✦ Themes &amp; Flair <span class="btn-price">$4.99 · ₹399</span></button>
+          <button class="lobby-btn coffee-btn" onclick="openBuyMeACoffee()" title="Buy Me a Coffee">☕ Coffee</button>
+        </div>
+
         <p id="lobby-error" class="lobby-error"></p>
       </div>
 
@@ -298,6 +352,7 @@
           <button id="end-newgame-btn" onclick="restartGame()">↺ &nbsp;New Game</button>
           <button onclick="leaveRoom()">⌂ &nbsp;Home</button>
         </div>
+        <button class="end-coffee-link" onclick="openBuyMeACoffee()">☕ Enjoying the game? Buy me a coffee</button>
       </div>
     </div>
   </div>

@@ -29,6 +29,320 @@ try {
 
 const db = firebase.database();
 
+// ─── Monetization & Cosmetics Config ──────────────────────────────────────────
+// Paste your real checkout & Buy Me a Coffee URLs here when ready.
+// Supporter entitlements are read-only to clients at Firebase path: supporters/<uid>
+// (only your server/webhook via Firebase Admin SDK should write { active: true }).
+const MONETIZATION_CONFIG = {
+  supporterPriceUSD: '$4.99',
+  supporterPriceINR: '₹399',
+  checkoutUrlUSD: '',   // e.g. https://buy.stripe.com/... or Lemon Squeezy / Gumroad URL
+  checkoutUrlINR: '',   // e.g. https://rzp.io/l/... (Razorpay Payment Link)
+  buyMeACoffeeUrl: 'https://buymeacoffee.com/cap10d'
+};
+
+const BOARD_THEMES = [
+  { id: 'classic', name: 'Classic Dark', desc: 'Original look', free: true, swatches: ['#0d0d0d', '#ff4d4d', '#4daaff', '#ffe066'] },
+  { id: 'paper', name: 'Paper & Ink', desc: 'Warm editorial', free: true, swatches: ['#f3ede0', '#c0392b', '#1f5a8a', '#b8860b'] },
+  { id: 'crt', name: 'CRT Phosphor', desc: 'Scanline retro', free: false, swatches: ['#050c06', '#5cff9d', '#00e5ff', '#d4ff5c'] },
+  { id: 'neon', name: 'Neon Synth', desc: 'Electric night', free: false, swatches: ['#0b0618', '#ff4db8', '#2de2e6', '#ffe66d'] },
+  { id: 'chalk', name: 'Chalkboard', desc: 'Slate & chalk', free: false, swatches: ['#182620', '#ff8a80', '#80d8ff', '#fff59d'] },
+  { id: 'pro', name: 'High-Contrast Pro', desc: 'Esports sharp', free: false, swatches: ['#050505', '#ff5f1f', '#00b7ff', '#ffea00'] }
+];
+
+const MARK_STYLES = [
+  { id: 'classic', name: 'Classic', desc: 'X / O', x: 'X', o: 'O', free: true },
+  { id: 'minimal', name: 'Minimal', desc: '✕ / ◯', x: '✕', o: '◯', free: false },
+  { id: 'arcana', name: 'Arcana', desc: '✦ / ◈', x: '✦', o: '◈', free: false },
+  { id: 'duel', name: 'Elemental', desc: '🔥 / ❄', x: '🔥', o: '❄', free: false }
+];
+
+const SOUND_PACKS = [
+  { id: 'classic', name: 'Classic', desc: 'Soft triangle click', free: true },
+  { id: 'chiptune', name: 'Chiptune 8-Bit', desc: 'Arcade square blip', free: false },
+  { id: 'zen', name: 'Zen Wood', desc: 'Warm marimba knock', free: false },
+  { id: 'synth', name: 'Synth Zap', desc: 'Sci-fi sweep', free: false }
+];
+
+const FLAIR_COLORS = [
+  { id: 'gold', name: 'Gold', hex: '#ffe066', free: true },
+  { id: 'emerald', name: 'Emerald', hex: '#4dff91', free: false },
+  { id: 'magenta', name: 'Magenta', hex: '#ff5ccd', free: false },
+  { id: 'cyan', name: 'Cyan', hex: '#38e8ff', free: false },
+  { id: 'coral', name: 'Coral', hex: '#ff7a59', free: false }
+];
+
+const COSMETICS_KEY = 'ttt2_cosmetics';
+let isSupporter = false;
+let supportersCache = {}; // { [uid]: { active: true } }
+let ownedCosmetics = loadSavedCosmetics();
+let activeCosmetics = { ...ownedCosmetics }; // may temporarily hold locked preview items
+let isPreviewingLocked = false;
+
+function loadSavedCosmetics() {
+  const defaults = { theme: 'classic', marks: 'classic', sound: 'classic', color: 'gold' };
+  try {
+    const raw = localStorage.getItem(COSMETICS_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw) || {};
+    return {
+      theme: BOARD_THEMES.some(t => t.id === parsed.theme) ? parsed.theme : 'classic',
+      marks: MARK_STYLES.some(m => m.id === parsed.marks) ? parsed.marks : 'classic',
+      sound: SOUND_PACKS.some(s => s.id === parsed.sound) ? parsed.sound : 'classic',
+      color: FLAIR_COLORS.some(c => c.id === parsed.color) ? parsed.color : 'gold'
+    };
+  } catch (_) {
+    return defaults;
+  }
+}
+
+function saveOwnedCosmetics() {
+  try { localStorage.setItem(COSMETICS_KEY, JSON.stringify(ownedCosmetics)); } catch (_) { }
+  if (myPlayerId && !isGuest) {
+    db.ref('players/' + myPlayerId + '/flair').set({
+      badgeColor: getFlairColorHex(ownedCosmetics.color),
+      theme: ownedCosmetics.theme
+    }).catch(() => { });
+  }
+}
+
+function isItemUnlocked(list, id) {
+  const item = list.find(x => x.id === id);
+  return Boolean(item && (item.free || isSupporter));
+}
+
+function getMarkGlyph(side) {
+  const style = MARK_STYLES.find(m => m.id === activeCosmetics.marks) || MARK_STYLES[0];
+  return side === 'X' ? style.x : style.o;
+}
+
+function getFlairColorHex(colorId) {
+  const c = FLAIR_COLORS.find(x => x.id === colorId) || FLAIR_COLORS[0];
+  return c.hex;
+}
+
+function sanitizeOwnedCosmetics() {
+  if (!isItemUnlocked(BOARD_THEMES, ownedCosmetics.theme)) ownedCosmetics.theme = 'classic';
+  if (!isItemUnlocked(MARK_STYLES, ownedCosmetics.marks)) ownedCosmetics.marks = 'classic';
+  if (!isItemUnlocked(SOUND_PACKS, ownedCosmetics.sound)) ownedCosmetics.sound = 'classic';
+  if (!isItemUnlocked(FLAIR_COLORS, ownedCosmetics.color)) ownedCosmetics.color = 'gold';
+}
+
+function applyCosmetics(cosmeticsObj) {
+  const target = cosmeticsObj || activeCosmetics;
+  const root = document.documentElement;
+  if (target.theme && target.theme !== 'classic') {
+    root.setAttribute('data-theme', target.theme);
+  } else {
+    root.removeAttribute('data-theme');
+  }
+  root.setAttribute('data-marks', target.marks || 'classic');
+
+  const px = document.querySelector('#player-card-x .pc-symbol');
+  const po = document.querySelector('#player-card-o .pc-symbol');
+  if (px) px.textContent = getMarkGlyph('X');
+  if (po) po.textContent = getMarkGlyph('O');
+
+  if (document.getElementById('game-screen') && !document.getElementById('game-screen').classList.contains('hidden')) {
+    if (document.getElementById('board-0')) render();
+  }
+}
+
+async function refreshSupporterStatus() {
+  if (!myPlayerId || isGuest) {
+    isSupporter = false;
+    sanitizeOwnedCosmetics();
+    activeCosmetics = { ...ownedCosmetics };
+    applyCosmetics(activeCosmetics);
+    return;
+  }
+  try {
+    const snap = await db.ref('supporters/' + myPlayerId + '/active').once('value');
+    isSupporter = snap.exists() && snap.val() === true;
+    if (isSupporter) supportersCache[myPlayerId] = { active: true };
+  } catch (_) {
+    isSupporter = false;
+  }
+  sanitizeOwnedCosmetics();
+  if (!isPreviewingLocked) {
+    activeCosmetics = { ...ownedCosmetics };
+    applyCosmetics(activeCosmetics);
+  }
+}
+
+function openExternalSupportUrl(url, label) {
+  const trimmed = String(url || '').trim();
+  const feedbackEl = document.getElementById('shop-feedback');
+  if (!trimmed) {
+    const msg = label + ' link not configured yet. Add your URL in MONETIZATION_CONFIG inside game.js.';
+    if (feedbackEl && !document.getElementById('shop-modal').classList.contains('hidden')) {
+      feedbackEl.textContent = msg;
+    } else {
+      openShop();
+      const fb = document.getElementById('shop-feedback');
+      if (fb) fb.textContent = msg;
+    }
+    return;
+  }
+  try {
+    const targetUrl = new URL(trimmed);
+    if (targetUrl.protocol !== 'https:' && targetUrl.protocol !== 'http:') return;
+    window.open(targetUrl.toString(), '_blank', 'noopener,noreferrer');
+  } catch (_) {
+    if (feedbackEl) feedbackEl.textContent = 'Invalid ' + label + ' URL in MONETIZATION_CONFIG.';
+  }
+}
+
+function openSupporterCheckout(currency) {
+  const url = currency === 'inr' ? MONETIZATION_CONFIG.checkoutUrlINR : MONETIZATION_CONFIG.checkoutUrlUSD;
+  const label = currency === 'inr'
+    ? 'INR checkout (' + MONETIZATION_CONFIG.supporterPriceINR + ')'
+    : 'USD checkout (' + MONETIZATION_CONFIG.supporterPriceUSD + ')';
+  openExternalSupportUrl(url, label);
+}
+
+function openBuyMeACoffee() {
+  openExternalSupportUrl(MONETIZATION_CONFIG.buyMeACoffeeUrl, 'Buy Me a Coffee');
+}
+
+function openShop() {
+  const modal = document.getElementById('shop-modal');
+  if (!modal) return;
+  const pill = document.getElementById('shop-price-pill');
+  if (pill) pill.textContent = MONETIZATION_CONFIG.supporterPriceUSD + ' · ' + MONETIZATION_CONFIG.supporterPriceINR;
+  const fb = document.getElementById('shop-feedback');
+  if (fb) fb.textContent = '';
+  activeCosmetics = { ...ownedCosmetics };
+  isPreviewingLocked = false;
+  renderShopModal();
+  modal.classList.remove('hidden');
+}
+
+function closeShopBtn() {
+  const modal = document.getElementById('shop-modal');
+  if (!modal) return;
+  modal.classList.add('hidden');
+  if (isPreviewingLocked) {
+    isPreviewingLocked = false;
+    activeCosmetics = { ...ownedCosmetics };
+    applyCosmetics(activeCosmetics);
+  }
+}
+
+function closeShop(e) {
+  if (e.target === document.getElementById('shop-modal')) closeShopBtn();
+}
+
+function resetShopPreview() {
+  isPreviewingLocked = false;
+  activeCosmetics = { ...ownedCosmetics };
+  applyCosmetics(activeCosmetics);
+  renderShopModal();
+}
+
+function selectShopItem(category, id) {
+  const map = { theme: BOARD_THEMES, marks: MARK_STYLES, sound: SOUND_PACKS, color: FLAIR_COLORS };
+  const list = map[category];
+  if (!list) return;
+  const unlocked = isItemUnlocked(list, id);
+
+  activeCosmetics[category] = id;
+  if (unlocked) {
+    ownedCosmetics[category] = id;
+    saveOwnedCosmetics();
+  }
+  isPreviewingLocked = !(
+    isItemUnlocked(BOARD_THEMES, activeCosmetics.theme) &&
+    isItemUnlocked(MARK_STYLES, activeCosmetics.marks) &&
+    isItemUnlocked(SOUND_PACKS, activeCosmetics.sound) &&
+    isItemUnlocked(FLAIR_COLORS, activeCosmetics.color)
+  );
+  applyCosmetics(activeCosmetics);
+  if (category === 'sound') playSoundPackSample(id);
+  renderShopModal();
+}
+
+function renderShopModal() {
+  const statusEl = document.getElementById('shop-status-bar');
+  const previewBanner = document.getElementById('shop-preview-banner');
+  const ctaRow = document.getElementById('shop-cta-row');
+  if (statusEl) {
+    if (isSupporter) {
+      statusEl.className = 'shop-status-bar owned';
+      statusEl.textContent = '✦ Supporter Pack unlocked on your account — thank you!';
+    } else {
+      statusEl.className = 'shop-status-bar';
+      statusEl.textContent = 'Free tier: 2 themes, classic marks & audio. Unlock everything forever for ' +
+        MONETIZATION_CONFIG.supporterPriceUSD + ' / ' + MONETIZATION_CONFIG.supporterPriceINR + '.';
+    }
+  }
+  if (previewBanner) previewBanner.classList.toggle('hidden', !isPreviewingLocked);
+  if (ctaRow) ctaRow.classList.toggle('hidden', isSupporter);
+
+  const themesEl = document.getElementById('shop-themes-grid');
+  if (themesEl) {
+    themesEl.innerHTML = BOARD_THEMES.map(t => {
+      const selected = activeCosmetics.theme === t.id;
+      const locked = !t.free && !isSupporter;
+      const tag = selected ? (locked ? 'Previewing' : 'Active') : (t.free ? 'Free' : (isSupporter ? 'Owned' : '🔒 Preview'));
+      const swatches = t.swatches.map(hex => '<span style="background:' + hex + '"></span>').join('');
+      return '<button class="shop-item' + (selected ? ' selected' : '') + (locked ? ' locked' : '') +
+        '" onclick="selectShopItem(\'theme\',\'' + t.id + '\')">' +
+        '<div class="shop-swatch">' + swatches + '</div>' +
+        '<div class="shop-item-name">' + escapeHtml(t.name) + '</div>' +
+        '<div class="shop-item-meta">' + escapeHtml(t.desc) + '</div>' +
+        '<div class="shop-item-tag">' + tag + '</div></button>';
+    }).join('');
+  }
+
+  const marksEl = document.getElementById('shop-marks-grid');
+  if (marksEl) {
+    marksEl.innerHTML = MARK_STYLES.map(m => {
+      const selected = activeCosmetics.marks === m.id;
+      const locked = !m.free && !isSupporter;
+      const tag = selected ? (locked ? 'Previewing' : 'Active') : (m.free ? 'Free' : (isSupporter ? 'Owned' : '🔒 Preview'));
+      return '<button class="shop-item' + (selected ? ' selected' : '') + (locked ? ' locked' : '') +
+        '" onclick="selectShopItem(\'marks\',\'' + m.id + '\')">' +
+        '<div class="shop-item-name">' + escapeHtml(m.name) + ' · ' + escapeHtml(m.x + ' / ' + m.o) + '</div>' +
+        '<div class="shop-item-meta">' + escapeHtml(m.desc) + '</div>' +
+        '<div class="shop-item-tag">' + tag + '</div></button>';
+    }).join('');
+  }
+
+  const soundsEl = document.getElementById('shop-sounds-grid');
+  if (soundsEl) {
+    soundsEl.innerHTML = SOUND_PACKS.map(s => {
+      const selected = activeCosmetics.sound === s.id;
+      const locked = !s.free && !isSupporter;
+      const tag = selected ? (locked ? 'Previewing' : 'Active') : (s.free ? 'Free' : (isSupporter ? 'Owned' : '🔒 Preview'));
+      return '<button class="shop-item' + (selected ? ' selected' : '') + (locked ? ' locked' : '') +
+        '" onclick="selectShopItem(\'sound\',\'' + s.id + '\')">' +
+        '<div class="shop-item-name">' + escapeHtml(s.name) + '</div>' +
+        '<div class="shop-item-meta">' + escapeHtml(s.desc) + '</div>' +
+        '<div class="shop-item-tag">' + tag + '</div></button>';
+    }).join('');
+  }
+
+  const previewEl = document.getElementById('shop-flair-preview');
+  const colorsEl = document.getElementById('shop-colors-row');
+  const chosenHex = getFlairColorHex(activeCosmetics.color);
+  const previewName = escapeHtml(myUsername || 'YourName');
+  if (previewEl) {
+    previewEl.innerHTML =
+      '<span style="color:' + chosenHex + '"><span class="supporter-badge">✦</span>' + previewName + '</span>' +
+      '<span style="font-size:0.54rem;color:var(--muted)">' + (isSupporter ? 'LIVE ON LEADERBOARD' : 'PREVIEW') + '</span>';
+  }
+  if (colorsEl) {
+    colorsEl.innerHTML = FLAIR_COLORS.map(c => {
+      const selected = activeCosmetics.color === c.id;
+      const locked = !c.free && !isSupporter;
+      return '<button class="shop-color-dot' + (selected ? ' selected' : '') +
+        '" style="background:' + c.hex + '" title="' + escapeHtml(c.name + (locked ? ' (Supporter)' : '')) +
+        '" onclick="selectShopItem(\'color\',\'' + c.id + '\')"></button>';
+    }).join('');
+  }
+}
+
 // ─── Sound Effects ────────────────────────────────────────────────────────────
 const MOVE_SOUND_SRC = 'data:audio/wav;base64,UklGRl4AAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YToAAAAAAAAAAAEBAQICAgMDAwQEBAUFBQYGBgcHCAgJCQoKCwsMDA0NDg4PDxAQERESExMUFBQVFhYXFxcYGBkZGhoaGxsbHBwdHR0eHh8fICAgISEhIiIjIyQkJSUmJicoKCkpKioqKyssLC0tLi4vLzAwMDAwLz8/Pz8=';
 const SOUND_MUTED_KEY = 'ttt2_sound_muted';
@@ -275,29 +589,69 @@ function setupAudioWarmup() {
   });
 }
 
-function playMoveSoundFallback() {
+function playSoundPackTone(packId, forceSample = false) {
+  if (!forceSample && isSoundMuted) return;
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
     if (!moveSoundCtx) moveSoundCtx = new Ctx();
+    if (moveSoundCtx.state === 'suspended') {
+      moveSoundCtx.resume().catch(() => { });
+    }
     const osc = moveSoundCtx.createOscillator();
     const gain = moveSoundCtx.createGain();
     const now = moveSoundCtx.currentTime;
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(880, now);
-    osc.frequency.exponentialRampToValueAtTime(660, now + 0.06);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+
+    if (packId === 'chiptune') {
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(780, now + 0.03);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.055, now + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    } else if (packId === 'zen') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(392, now);
+      osc.frequency.exponentialRampToValueAtTime(294, now + 0.14);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.11, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+    } else if (packId === 'synth') {
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(260, now);
+      osc.frequency.exponentialRampToValueAtTime(920, now + 0.08);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.05, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+    } else {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.06);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+    }
     osc.connect(gain);
     gain.connect(moveSoundCtx.destination);
     osc.start(now);
-    osc.stop(now + 0.09);
+    osc.stop(now + 0.18);
   } catch (_) { }
+}
+
+function playSoundPackSample(packId) {
+  playSoundPackTone(packId, true);
+}
+
+function playMoveSoundFallback() {
+  playSoundPackTone(activeCosmetics.sound || 'classic', false);
 }
 
 function playMoveSound() {
   if (isSoundMuted) return;
+  if (activeCosmetics.sound && activeCosmetics.sound !== 'classic') {
+    playSoundPackTone(activeCosmetics.sound, false);
+    return;
+  }
   try {
     const audio = ensureMoveSound();
     audio.muted = false;
@@ -892,8 +1246,13 @@ async function showLobbyMain(name) {
   updateBackgroundMusic();
 
   // Load rating and display alongside username
+  await refreshSupporterStatus();
   const el = document.getElementById('username-display');
   const safeName = escapeHtml(name);
+  const badgeHtml = isSupporter ? '<span class="supporter-badge" title="Supporter">✦</span>' : '';
+  const nameHtml = isSupporter
+    ? '<span style="color:' + getFlairColorHex(ownedCosmetics.color) + '">' + badgeHtml + safeName + '</span>'
+    : safeName;
   if (isGuest) {
     const gRating = guestStats.rating || STARTING_RATING;
     el.innerHTML = '👤 ' + safeName + ' <span class="lobby-rating-badge guest-badge">' + gRating + ' pts (guest)</span>';
@@ -902,16 +1261,16 @@ async function showLobbyMain(name) {
     // Otherwise read from Firebase (initial load, or after a refresh).
     const cachedRating = (myGameRating && myGameRating !== STARTING_RATING) ? myGameRating : null;
     if (cachedRating) {
-      el.innerHTML = safeName + ' <span class="lobby-rating-badge">' + cachedRating + ' pts</span>';
+      el.innerHTML = nameHtml + ' <span class="lobby-rating-badge">' + cachedRating + ' pts</span>';
       // Also do a Firebase read in background to stay in sync
       loadProfile(myPlayerId).then(p => {
         const r = p.rating || STARTING_RATING;
-        el.innerHTML = safeName + ' <span class="lobby-rating-badge">' + r + ' pts</span>';
+        el.innerHTML = nameHtml + ' <span class="lobby-rating-badge">' + r + ' pts</span>';
       });
     } else {
       const profile = await loadProfile(myPlayerId);
       const rating = profile.rating || STARTING_RATING;
-      el.innerHTML = safeName + ' <span class="lobby-rating-badge">' + rating + ' pts</span>';
+      el.innerHTML = nameHtml + ' <span class="lobby-rating-badge">' + rating + ' pts</span>';
     }
   }
 }
@@ -1171,8 +1530,14 @@ function closeLB(e) { if (e.target === document.getElementById('lb-modal')) clos
 async function fetchLeaderboard() {
   const listEl = document.getElementById('lb-list');
   listEl.innerHTML = '<div class="lb-loading">Loading...</div>';
-  // Fetch players only (usernames root is intentionally non-readable so passwordHash cannot leak)
-  const playersSnap = await db.ref('players').once('value');
+  // Fetch players (+ optional supporters map; fails gracefully if rules not yet published)
+  const [playersSnap, supportersSnap] = await Promise.all([
+    db.ref('players').once('value'),
+    db.ref('supporters').once('value').catch(() => null)
+  ]);
+  if (supportersSnap && supportersSnap.exists()) {
+    supportersCache = supportersSnap.val() || {};
+  }
   if (!playersSnap.exists()) { listEl.innerHTML = '<div class="lb-loading">No players yet.</div>'; return; }
 
   const candidates = [];
@@ -1220,9 +1585,15 @@ async function fetchLeaderboard() {
     const rankCls = rank === 1 ? 'top1' : rank === 2 ? 'top2' : rank === 3 ? 'top3' : '';
     const row = document.createElement('div');
     row.className = 'lb-row' + (isMe ? ' me' : '');
+    const supporterRow = Boolean(supportersCache[p.id] && supportersCache[p.id].active === true);
+    const flairColor = (supporterRow && p.flair && typeof p.flair.badgeColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.flair.badgeColor))
+      ? p.flair.badgeColor
+      : '';
+    const namePrefix = (isMe ? '★ ' : '') + (supporterRow ? '<span class="supporter-badge" title="Supporter">✦</span>' : '');
+    const nameStyle = flairColor ? ' style="color:' + flairColor + '"' : '';
     row.innerHTML =
       '<span class="lb-col-rank ' + rankCls + '">' + rank + '</span>' +
-      '<span class="lb-col-name">' + (isMe ? '★ ' : '') + escapeHtml(p.displayName || p.username || 'Unknown') + '</span>' +
+      '<span class="lb-col-name"' + nameStyle + '>' + namePrefix + escapeHtml(p.displayName || p.username || 'Unknown') + '</span>' +
       '<span class="lb-col-rating">' + (p.rating || STARTING_RATING) + '</span>' +
       '<span class="lb-col-record"><span class="w">' + (p.wins || 0) + 'W</span> ' +
       (p.draws || 0) + 'D <span class="l">' + (p.losses || 0) + 'L</span></span>';
@@ -2214,8 +2585,8 @@ function render() {
     }
 
     const overlaySym = document.getElementById(`overlay-sym-${b}`);
-    if (boardWinner[b] === 'X') { overlaySym.textContent = 'X'; overlaySym.className = 'board-overlay-symbol x'; }
-    else if (boardWinner[b] === 'O') { overlaySym.textContent = 'O'; overlaySym.className = 'board-overlay-symbol o'; }
+    if (boardWinner[b] === 'X') { overlaySym.textContent = getMarkGlyph('X'); overlaySym.className = 'board-overlay-symbol x'; }
+    else if (boardWinner[b] === 'O') { overlaySym.textContent = getMarkGlyph('O'); overlaySym.className = 'board-overlay-symbol o'; }
     else if (boardWinner[b] === 'D') { overlaySym.textContent = 'DRAW'; overlaySym.className = 'board-overlay-symbol draw'; }
     else { overlaySym.textContent = ''; overlaySym.className = 'board-overlay-symbol'; }
 
@@ -2229,7 +2600,7 @@ function render() {
         cellEl.classList.add('taken', val === 'X' ? 'x-cell' : 'o-cell');
         if (winningCells.includes(c)) cellEl.classList.add('winning-cell');
         if (b === lastMoveB && c === lastMoveC) cellEl.classList.add('last-move');
-        cellEl.innerHTML = `<span class="cell-symbol">${val}</span>`;
+        cellEl.innerHTML = `<span class="cell-symbol">${escapeHtml(getMarkGlyph(val))}</span>`;
       } else {
         cellEl.textContent = '';
         if (finished || outerWinner) cellEl.classList.add('board-finished');
@@ -2516,7 +2887,11 @@ function drawOuterWinLine(winner) {
   const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
   line.setAttribute('x1', c1 + 0.5); line.setAttribute('y1', r1 + 0.5);
   line.setAttribute('x2', c2 + 0.5); line.setAttribute('y2', r2 + 0.5);
-  line.setAttribute('stroke', winner === 'X' ? '#ff4d4d' : '#4daaff');
+  const styles = getComputedStyle(document.documentElement);
+  const strokeColor = winner === 'X'
+    ? (styles.getPropertyValue('--x-color').trim() || '#ff4d4d')
+    : (styles.getPropertyValue('--o-color').trim() || '#4daaff');
+  line.setAttribute('stroke', strokeColor);
   line.setAttribute('stroke-width', '0.12');
   line.setAttribute('stroke-linecap', 'round');
   line.setAttribute('opacity', '0.7');
@@ -2534,6 +2909,7 @@ function getWinLineCoords(cells) {
 
 // ─── Init ────────────────────────────────────────────────────────────────────
 // initLobby is invoked once auth state is available.
+applyCosmetics(ownedCosmetics);
 updateSoundButtons();
 updateMusicButton();
 updateBackgroundMusic();

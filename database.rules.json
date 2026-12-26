@@ -50,6 +50,12 @@
         ".read": "auth != null",
         ".write": "auth != null"
       }
+    },
+    "supporters": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": false
+      }
     }
   }
 }
