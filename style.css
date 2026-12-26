@@ -1173,24 +1173,21 @@ button:hover { border-color: var(--text); color: var(--text); background: var(--
 /* ── Supporter Pack & Buy Me a Coffee ───────────────────────────────────── */
 .lobby-support-row {
   display: flex;
-  gap: 8px;
   width: 100%;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .lobby-btn.supporter-btn {
-  flex: 1;
-  padding: 8px 10px;
-  font-size: 0.62rem;
-  letter-spacing: 0.07em;
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
   border-color: rgba(255,224,102,0.45);
   color: var(--active-glow);
-  background: rgba(255,224,102,0.05);
+  background: rgba(255,224,102,0.04);
   white-space: nowrap;
-  line-height: 1.2;
 }
-.lobby-btn.supporter-btn:hover { background: rgba(255,224,102,0.12); border-color: var(--active-glow); }
-.btn-price { font-size: 0.52rem; color: var(--muted); letter-spacing: 0.05em; }
+.lobby-btn.supporter-btn:hover { background: rgba(255,224,102,0.1); border-color: var(--active-glow); }
 
 .end-coffee-link {
   display: inline-block;
