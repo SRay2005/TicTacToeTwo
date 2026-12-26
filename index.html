@@ -75,7 +75,7 @@
 
       <div id="shop-status-bar" class="shop-status-bar"></div>
       <div id="shop-preview-banner" class="shop-preview-banner hidden">
-        <span>Previewing locked cosmetic — closes back to your owned look</span>
+        <span>Previewing locked cosmetic - closes back to your owned look</span>
         <button class="shop-preview-reset" onclick="resetShopPreview()">Reset</button>
       </div>
 
@@ -115,11 +115,14 @@
       </div>
 
       <div id="shop-redeem-wrap" class="shop-redeem-wrap">
-        <button type="button" id="shop-redeem-toggle" class="shop-redeem-toggle" onclick="toggleLicenseRedeem()">Already bought on Gumroad? Redeem license key →</button>
+        <button type="button" id="shop-redeem-toggle" class="shop-redeem-toggle" onclick="toggleLicenseRedeem()">Already
+          bought on Gumroad? Redeem license key →</button>
         <div id="shop-redeem-row" class="shop-redeem-row hidden">
-          <input id="shop-license-input" type="text" class="shop-license-input" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
-            autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') redeemLicenseKey()" />
-          <button type="button" id="shop-redeem-btn" class="shop-redeem-btn" onclick="redeemLicenseKey()">Redeem</button>
+          <input id="shop-license-input" type="text" class="shop-license-input"
+            placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX" autocomplete="off" spellcheck="false"
+            onkeydown="if(event.key==='Enter') redeemLicenseKey()" />
+          <button type="button" id="shop-redeem-btn" class="shop-redeem-btn"
+            onclick="redeemLicenseKey()">Redeem</button>
         </div>
       </div>
       <p id="shop-feedback" class="shop-feedback"></p>
@@ -143,9 +146,9 @@
             onkeydown="if(event.key==='Enter') checkUsername()" autocomplete="off" />
           <button class="lobby-btn primary" style="width:100%;margin-top:10px" onclick="checkUsername()">Continue
             →</button>
-          <div class="lobby-divider" style="margin:14px 0 10px">— or —</div>
+          <div class="lobby-divider" style="margin:14px 0 10px">- or -</div>
           <button class="lobby-btn guest-btn" style="width:100%" onclick="playAsGuest()">👤 &nbsp;Play as Guest</button>
-          <p class="lobby-hint-small" style="margin-top:6px">No account needed — progress won't be saved</p>
+          <p class="lobby-hint-small" style="margin-top:6px">No account needed - progress won't be saved</p>
           <p id="username-error" class="lobby-error"></p>
         </div>
       </div>
@@ -153,12 +156,12 @@
       <!-- Guest upgrade panel (shown in lobby when in guest mode) -->
       <div id="lobby-guest-upgrade" class="hidden">
         <div class="guest-upgrade-bar">
-          <span class="guest-upgrade-text">Playing as guest — <strong>save your progress?</strong></span>
+          <span class="guest-upgrade-text">Playing as guest - <strong>save your progress?</strong></span>
           <button class="lobby-btn small" onclick="upgradeGuest()">Create Account</button>
         </div>
       </div>
 
-      <!-- Step 2a: new user — set a password -->
+      <!-- Step 2a: new user - set a password -->
       <div id="lobby-set-password" class="hidden">
         <div class="username-prompt">
           <div class="auth-username-chip" id="auth-name-chip"></div>
@@ -177,7 +180,7 @@
         </div>
       </div>
 
-      <!-- Step 2b: existing user — enter password to log in -->
+      <!-- Step 2b: existing user - enter password to log in -->
       <div id="lobby-login-password" class="hidden">
         <div class="username-prompt">
           <div class="auth-username-chip" id="auth-login-chip"></div>
@@ -302,7 +305,7 @@
         <div class="player-card" id="player-card-x">
           <div class="pc-symbol x">X</div>
           <div class="pc-info">
-            <div class="pc-name" id="pc-name-x">—</div>
+            <div class="pc-name" id="pc-name-x">-</div>
             <div class="pc-wins"><span id="score-x">0</span> wins</div>
             <div class="pc-rating" id="pc-rating-x"></div>
           </div>
@@ -312,14 +315,14 @@
         <div class="player-card" id="player-card-o">
           <div class="pc-symbol o">O</div>
           <div class="pc-info">
-            <div class="pc-name" id="pc-name-o">—</div>
+            <div class="pc-name" id="pc-name-o">-</div>
             <div class="pc-wins"><span id="score-o">0</span> wins</div>
             <div class="pc-rating" id="pc-rating-o"></div>
           </div>
         </div>
       </div>
 
-      <!-- Room info (online only) — separate from panel so it sits below both cards on mobile -->
+      <!-- Room info (online only) - separate from panel so it sits below both cards on mobile -->
       <div class="room-info-bar hidden" id="room-info-bar">
         <span id="room-info-label"></span>
       </div>

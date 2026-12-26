@@ -223,7 +223,7 @@ function openSupporterCheckout() {
   const feedbackEl = document.getElementById('shop-feedback');
   if (!isSignedInMember()) {
     if (feedbackEl) {
-      feedbackEl.textContent = 'Create or log in to an account first — your purchase links automatically to your account.';
+      feedbackEl.textContent = 'Create or log in to an account first - your purchase links automatically to your account.';
     }
     return;
   }
@@ -390,7 +390,7 @@ function renderShopModal() {
   if (statusEl) {
     if (isSupporter) {
       statusEl.className = 'shop-status-bar owned';
-      statusEl.textContent = '✦ Supporter Pack unlocked on your account — thank you!';
+      statusEl.textContent = '✦ Supporter Pack unlocked on your account - thank you!';
     } else {
       statusEl.className = 'shop-status-bar';
       statusEl.textContent = 'Free tier: 2 themes, classic marks & audio. Unlock everything forever for ' +
@@ -842,7 +842,7 @@ const mySessionId = Math.random().toString(36).slice(2);
 // ─── Username ────────────────────────────────────────────────────────────────
 let myUsername = localStorage.getItem('ttt2_username') || '';
 // names[player] e.g. names['X'] = 'Alice'
-let names = { X: '—', O: '—' };
+let names = { X: '-', O: '-' };
 let myName = '';
 let oppName = '';
 
@@ -1105,7 +1105,7 @@ async function checkUsername() {
     errEl.textContent = '';
 
     if (!record.exists) {
-      // Brand new username — ask them to set a password
+      // Brand new username - ask them to set a password
       setPasswordPromptMode(false);
       document.getElementById('auth-name-chip').textContent = pendingUsername;
       document.getElementById('set-password-input').value = '';
@@ -1117,10 +1117,10 @@ async function checkUsername() {
 
     } else if (record.value.playerId === myPlayerId) {
       if (record.value.loginId && auth.currentUser && !auth.currentUser.isAnonymous) {
-        // Already secured with Firebase Auth — auto-login
+        // Already secured with Firebase Auth - auto-login
         await finishLogin(record.value.display || pendingUsername);
       } else {
-        // Legacy same-device account (no loginId yet) — upgrade to Firebase Email/Password
+        // Legacy same-device account (no loginId yet) - upgrade to Firebase Email/Password
         pendingLegacyUpgrade = true;
         pendingLegacyDisplay = record.value.display || pendingUsername;
         setPasswordPromptMode(true);
@@ -1134,7 +1134,7 @@ async function checkUsername() {
       }
 
     } else {
-      // Taken by someone else — offer login (Firebase Auth if loginId exists, legacy claim otherwise)
+      // Taken by someone else - offer login (Firebase Auth if loginId exists, legacy claim otherwise)
       pendingLegacyOwnerId = record.value.loginId ? null : record.value.playerId;
       pendingLegacyDisplay = record.value.display || pendingUsername;
       pendingLoginId = record.value.loginId || null;
@@ -1287,7 +1287,7 @@ async function submitLogin() {
         return;
       }
 
-      // Claim succeeded — preserve old rating/stats, then prompt user to set a Firebase Auth password
+      // Claim succeeded - preserve old rating/stats, then prompt user to set a Firebase Auth password
       if (previousPlayerId && previousPlayerId !== myPlayerId) {
         await transferProfileToCurrentUser(previousPlayerId, myPlayerId, canonicalName);
       }
@@ -1440,7 +1440,7 @@ async function initLobby() {
         if (record.value.loginId && auth.currentUser && !auth.currentUser.isAnonymous) {
           showLobbyMain(record.value.display || myUsername);
         } else {
-          // Legacy same-device account (no loginId yet) — prompt user to set a Firebase Auth password
+          // Legacy same-device account (no loginId yet) - prompt user to set a Firebase Auth password
           pendingUsername = normalizeDisplayName(record.value.display || myUsername);
           pendingLegacyUpgrade = true;
           pendingLegacyDisplay = pendingUsername;
@@ -1545,7 +1545,7 @@ async function settleRating(roomData, winner) {
   const hostIsGuest = roomData.hostPlayerIsGuest === true || (myPlayerId === hostId && isGuest);
   const guestIsGuest = roomData.guestPlayerIsGuest === true || (myPlayerId === guestId && isGuest);
 
-  // Use the ratings stored in the room at game start — these are always correct
+  // Use the ratings stored in the room at game start - these are always correct
   // even when one player is a guest (guest never writes to Firebase, so loadProfile
   // would return a stale 1200 for them)
   const hostRatingStart = roomData.hostRating || STARTING_RATING;
@@ -1657,7 +1657,7 @@ async function refreshLobbyRating() {
     el.innerHTML = '👤 ' + escapeHtml(myUsername) + ' <span class="lobby-rating-badge guest-badge">' + gRating + ' pts (guest)</span>';
     return;
   }
-  // myGameRating is updated synchronously by showInstantDelta — always current.
+  // myGameRating is updated synchronously by showInstantDelta - always current.
   // Use it directly rather than waiting for a Firebase read.
   const rating = myGameRating || STARTING_RATING;
   el.innerHTML = escapeHtml(myUsername) + ' <span class="lobby-rating-badge">' + rating + ' pts</span>';
@@ -1747,7 +1747,7 @@ async function fetchLeaderboard() {
 // countdown is identical on both devices regardless of network lag.
 const INACTIVITY_LIMIT = 120; // seconds
 let inactivityInterval = null;
-let moveStartedAt = 0;   // ms — set from Firebase server timestamp
+let moveStartedAt = 0;   // ms - set from Firebase server timestamp
 
 function startInactivityTimer(serverTimestamp) {
   clearInactivityTimer();
@@ -2144,13 +2144,13 @@ async function quickMatch() {
   // (concurrent write), retry once to avoid silently failing to match.
   const txRes = await pendingRef.transaction(current => {
     if (current === null) {
-      // Nobody waiting — advertise our room
+      // Nobody waiting - advertise our room
       return { roomId: myRoomId, sessionId: mySessionId, playerId: myPlayerId, ts: Date.now() };
     } else if (current.playerId === myPlayerId) {
       // It's our own stale room (e.g. from another tab) - just keep it there
       return;
     } else {
-      // Someone else is waiting — grab their room and clear the slot
+      // Someone else is waiting - grab their room and clear the slot
       theirRoomId = current.roomId;
       return null;
     }
@@ -2178,7 +2178,7 @@ async function quickMatch() {
     // Join the host's room
     const snap = await db.ref('rooms/' + theirRoomId).once('value');
     if (!snap.exists() || snap.val().status !== 'waiting') {
-      // Host's room is gone — clear pending and try again fresh
+      // Host's room is gone - clear pending and try again fresh
       await pendingRef.remove();
       await quickMatch();
       return;
@@ -2222,7 +2222,7 @@ async function quickMatch() {
         roomRef.child('players/' + guestPlayer).off();
         if (myQueueRef) {
           myQueueRef.onDisconnect().cancel();
-          // Don't remove pending here — guest already cleared it via transaction
+          // Don't remove pending here - guest already cleared it via transaction
           myQueueRef = null;
         }
         startOnlineGame();
@@ -2295,7 +2295,7 @@ async function joinRoom() {
   const rdata = snap.val();
   if (rdata.status === 'finished') { setLobbyError('That game has already ended.'); return; }
   const hasOpenSeat = rdata.players && (rdata.players.X === false || rdata.players.O === false);
-  if (!hasOpenSeat) { setLobbyError('Room is full — game already in progress.'); return; }
+  if (!hasOpenSeat) { setLobbyError('Room is full - game already in progress.'); return; }
 
   gameMode = 'online';
   isRanked = false;
@@ -2342,7 +2342,7 @@ async function leaveRoom() {
     showInstantDelta(forfeitWinner);
     // Write forfeit so opponent gets their win screen
     await savedRoom.child('forfeit').set({ loser: savedPlayer, reason: 'quit', ts: Date.now() });
-    // Show a blocking screen: "You forfeited — [delta] — OK to go home"
+    // Show a blocking screen: "You forfeited - [delta] - OK to go home"
     await new Promise(resolve => {
       const overlay = document.getElementById('end-overlay');
       const icon = document.getElementById('end-icon');
@@ -2422,7 +2422,7 @@ async function startOnlineGame() {
   const roomSnap = await roomRef.once('value');
   const rdata = roomSnap.val() || {};
 
-  // Always sync isRanked from the room data — single source of truth.
+  // Always sync isRanked from the room data - single source of truth.
   // Disable ranking entirely if playing against yourself (same Firebase Auth UID).
   isRanked = rdata.ranked === true && rdata.hostId !== rdata.guestId;
 
@@ -2431,7 +2431,7 @@ async function startOnlineGame() {
   const hostSeat = rdata.creatorPlayer || 'X';
   const guestSeat = hostSeat === 'X' ? 'O' : 'X';
 
-  // Cache names permanently — these never change regardless of seat swaps
+  // Cache names permanently - these never change regardless of seat swaps
   myName = (myPlayer === hostSeat) ? hostUser : guestUser;
   oppName = (myPlayer === hostSeat) ? guestUser : hostUser;
 
@@ -2440,7 +2440,7 @@ async function startOnlineGame() {
 
   document.getElementById('pc-name-x').textContent = names.X;
   document.getElementById('pc-name-o').textContent = names.O;
-  // Keep in-session scores (don't reset to 0 — scoresListener only fires on change)
+  // Keep in-session scores (don't reset to 0 - scoresListener only fires on change)
   document.getElementById('score-x').textContent = scores.X || 0;
   document.getElementById('score-o').textContent = scores.O || 0;
   if (rdata.ranked) {
@@ -2503,7 +2503,7 @@ async function startOnlineGame() {
       document.getElementById('outer-win-svg').innerHTML = '';
       setIngameNewGameVisible(!isRanked);
       if (isRanked) {
-        // Use cached myGameRating/oppGameRating — always current, no Firebase timing issues
+        // Use cached myGameRating/oppGameRating - always current, no Firebase timing issues
         const myCard = document.getElementById('pc-rating-' + myPlayer.toLowerCase());
         const oppCard = document.getElementById('pc-rating-' + (myPlayer === 'X' ? 'o' : 'x'));
         if (myCard) myCard.textContent = myGameRating + ' pts';
@@ -2547,7 +2547,7 @@ async function startOnlineGame() {
         }
       }, 8000);
     } else if (players[opponent] === true && oppLeftTimer) {
-      // Opponent reconnected within grace period — cancel the timer
+      // Opponent reconnected within grace period - cancel the timer
       clearTimeout(oppLeftTimer);
       oppLeftTimer = null;
     }
@@ -2566,7 +2566,7 @@ async function startOnlineGame() {
     }
   });
 
-  // Forfeit listener — inactivity timeout OR voluntary quit
+  // Forfeit listener - inactivity timeout OR voluntary quit
   roomRef.child('forfeit').on('value', snap => {
     if (!snap.exists()) return;
     const { loser, reason } = snap.val();
@@ -2592,12 +2592,12 @@ async function startOnlineGame() {
     const ready = snap.exists() ? snap.val() : {};
     const opponent = myPlayer === 'X' ? 'O' : 'X';
 
-    // Both players ready — swap seats and start new game
+    // Both players ready - swap seats and start new game
     if (ready.X === true && ready.O === true) {
       oppWasReady = false;
       ratingShown = false;
 
-      // Flip seats — both clients do this identically
+      // Flip seats - both clients do this identically
       myPlayer = myPlayer === 'X' ? 'O' : 'X';
 
       // Rebuild names dict (myName/oppName are pinned to players, not seats)
@@ -2613,7 +2613,7 @@ async function startOnlineGame() {
       const curCreator = rsData.creatorPlayer || 'X';
       const newCreator = curCreator === 'X' ? 'O' : 'X';
 
-      // Only the original host writes — guest reads. Both derive myGameRating correctly.
+      // Only the original host writes - guest reads. Both derive myGameRating correctly.
       const amHost = rsData.hostId === myPlayerId;
       if (amHost) {
         await roomRef.child('creatorPlayer').set(newCreator);
@@ -2627,7 +2627,7 @@ async function startOnlineGame() {
         }
       }
 
-      // No need to load profiles from Firebase — myGameRating/oppGameRating are already
+      // No need to load profiles from Firebase - myGameRating/oppGameRating are already
       // up-to-date and accurate from showInstantDelta.
       // We just need to swap them to match the seat swap if we want them tied to seats,
       // but myGameRating/oppGameRating are tied to PLAYERS, not SEATS, so they don't change.
@@ -2640,7 +2640,7 @@ async function startOnlineGame() {
       return;
     }
 
-    // Opponent pressed New Game — show pulsing notification
+    // Opponent pressed New Game - show pulsing notification
     if (ready[opponent] === true) {
       oppWasReady = true;
       const notif = document.getElementById('rematch-notif');
@@ -2668,7 +2668,7 @@ async function startOnlineGame() {
     }
   });
 
-  // Don't start timer here — the game listener will start it with the
+  // Don't start timer here - the game listener will start it with the
   // correct server timestamp when the first game state arrives
 }
 
@@ -2870,7 +2870,7 @@ function renderStatus() {
 
   if (gameMode === 'local') {
     if (cpuDifficulty && currentPlayer === cpuPlayer) {
-      el.innerHTML = `<span class="player-indicator"><span class="player-symbol ${currentPlayer.toLowerCase()}">${currentPlayer}</span><span style="color:var(--muted)">— 🤖 CPU is thinking...</span></span>`;
+      el.innerHTML = `<span class="player-indicator"><span class="player-symbol ${currentPlayer.toLowerCase()}">${currentPlayer}</span><span style="color:var(--muted)">- 🤖 CPU is thinking...</span></span>`;
       return;
     }
     // Flash the bar on turn change to signal the hand-off
@@ -2881,7 +2881,7 @@ function renderStatus() {
     el.innerHTML = `
       <span class="player-indicator">
         <span class="player-symbol ${currentPlayer.toLowerCase()}">${currentPlayer}</span>
-        <span>— <span style="color:var(--active-glow)">${cpuDifficulty ? 'Your turn' : currentPlayer + "'s turn"}</span> — play in
+        <span>- <span style="color:var(--active-glow)">${cpuDifficulty ? 'Your turn' : currentPlayer + "'s turn"}</span> - play in
           <span style="color:var(--active-glow)">${where}</span>
         </span>
       </span>`;
@@ -2891,7 +2891,7 @@ function renderStatus() {
       el.innerHTML = `
         <span class="player-indicator">
           <span class="player-symbol ${currentPlayer.toLowerCase()}">${currentPlayer}</span>
-          <span>— <span style="color:var(--active-glow)">Your turn</span> — play in
+          <span>- <span style="color:var(--active-glow)">Your turn</span> - play in
             <span style="color:var(--active-glow)">${where}</span>
           </span>
         </span>`;
@@ -2899,7 +2899,7 @@ function renderStatus() {
       el.innerHTML = `
         <span class="player-indicator">
           <span class="player-symbol ${currentPlayer.toLowerCase()}">${currentPlayer}</span>
-          <span style="color:var(--muted)">— Opponent is thinking...</span>
+          <span style="color:var(--muted)">- Opponent is thinking...</span>
         </span>`;
     }
   }
@@ -2930,10 +2930,10 @@ async function handleClick(b, c) {
       clearInactivityTimer();
     } else {
       // The game listener will fire and call startInactivityTimer with the
-      // server timestamp — no need to call it here separately
+      // server timestamp - no need to call it here separately
     }
   } else {
-    // Local — just re-render
+    // Local - just re-render
     render();
     if (outerWinner) {
       scores[outerWinner]++;
@@ -2994,7 +2994,7 @@ async function restartGame() {
     return;
   }
 
-  // Online: require mutual consent — set our ready flag and wait
+  // Online: require mutual consent - set our ready flag and wait
   if (!roomRef) return;
 
   const btn = document.getElementById('end-newgame-btn');
