@@ -410,6 +410,7 @@ auth.onAuthStateChanged(user => {
 });
 
 const AUTH_EMAIL_DOMAIN = 'ttt2.invalid';
+const USERNAME_KEY_RE = /^[a-z0-9_]{2,16}$/;
 
 function escapeHtml(str) {
   return String(str ?? '')
@@ -430,6 +431,20 @@ function nameKey(name) {
 
 function usernameToEmail(name) {
   return nameKey(name) + '@' + AUTH_EMAIL_DOMAIN;
+}
+
+function resolveLoginEmail(loginId, name) {
+  const raw = String(loginId || '').trim();
+  if (raw.includes('@')) return raw;
+  return usernameToEmail(raw || name);
+}
+
+// Used ONLY for one-time server-verified claim of legacy accounts (never stored for new accounts)
+async function hashLegacyPassword(password) {
+  const salted = 'ttt2_s4lt_x9q::' + password + '::ttt2_end';
+  const encoded = new TextEncoder().encode(salted);
+  const buf = await crypto.subtle.digest('SHA-256', encoded);
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
 function setPasswordPromptMode(isLegacyUpgrade) {
@@ -458,7 +473,7 @@ function getAuthErrorMessage(err, context) {
     return 'Incorrect password. Try again.';
   }
   if (code === 'auth/user-not-found') {
-    return 'This account uses the old login system and cannot be accessed from a new device. Pick a new username or play as guest.';
+    return 'Could not find login credentials for this account. Pick a new username or play as guest.';
   }
   if (code === 'auth/weak-password') {
     return 'Password must be at least 6 characters.';
@@ -477,17 +492,31 @@ function getAuthErrorMessage(err, context) {
     : 'Unable to create account right now. Please try again.';
 }
 
+// Reads only the public per-field paths allowed by database.rules.json (never downloads passwordHash)
 async function readUsernameRecord(name) {
   const key = nameKey(name);
-  const snap = await readDbValueWithTimeout('usernames/' + key);
-  if (snap.exists()) {
-    return { exists: true, value: snap.val(), source: 'firebase' };
+  if (!USERNAME_KEY_RE.test(key)) {
+    return { exists: false, value: null, source: 'firebase' };
+  }
+  const [playerIdSnap, displaySnap, loginIdSnap] = await Promise.all([
+    readDbValueWithTimeout('usernames/' + key + '/playerId'),
+    readDbValueWithTimeout('usernames/' + key + '/display'),
+    readDbValueWithTimeout('usernames/' + key + '/loginId')
+  ]);
+  const playerId = playerIdSnap.exists() ? playerIdSnap.val() : null;
+  const display = displaySnap.exists() ? displaySnap.val() : null;
+  const loginId = loginIdSnap.exists() ? loginIdSnap.val() : null;
+  if (playerId !== null || display !== null || loginId !== null) {
+    return { exists: true, value: { playerId, display, loginId }, source: 'firebase' };
   }
   return { exists: false, value: null, source: 'firebase' };
 }
 
 // Pending state across the two-step auth flow
 let pendingUsername = '';
+let pendingLegacyOwnerId = null;
+let pendingLegacyDisplay = '';
+let pendingLoginId = null;
 
 async function ensureAuthReady(timeoutMs = 8000) {
   if (myPlayerId) return myPlayerId;
@@ -553,7 +582,11 @@ async function checkUsername() {
 
   if (!val) { errEl.textContent = 'Please enter a username.'; return; }
   if (val.length < 2) { errEl.textContent = 'At least 2 characters please.'; return; }
-  if (!/[a-z0-9]/.test(nameKey(val))) { errEl.textContent = 'Use at least one letter or number.'; return; }
+  const key = nameKey(val);
+  if (!USERNAME_KEY_RE.test(key) || !/[a-z0-9]/.test(key)) {
+    errEl.textContent = 'Use 2–16 letters, numbers, or underscores.';
+    return;
+  }
 
   errEl.textContent = 'Checking...';
   const btn = document.querySelector('#lobby-username .lobby-btn.primary');
@@ -561,6 +594,9 @@ async function checkUsername() {
 
   pendingUsername = normalizeDisplayName(val);
   pendingLegacyUpgrade = false;
+  pendingLegacyOwnerId = null;
+  pendingLegacyDisplay = '';
+  pendingLoginId = null;
 
   try {
     await ensureAuthReady();
@@ -580,14 +616,15 @@ async function checkUsername() {
       document.getElementById('set-password-input').focus();
 
     } else if (record.value.playerId === myPlayerId) {
-      if (auth.currentUser && !auth.currentUser.isAnonymous) {
+      if (record.value.loginId && auth.currentUser && !auth.currentUser.isAnonymous) {
         // Already secured with Firebase Auth — auto-login
         await finishLogin(record.value.display || pendingUsername);
       } else {
-        // Legacy same-device anonymous account — upgrade to Firebase Email/Password
+        // Legacy same-device account (no loginId yet) — upgrade to Firebase Email/Password
         pendingLegacyUpgrade = true;
+        pendingLegacyDisplay = record.value.display || pendingUsername;
         setPasswordPromptMode(true);
-        document.getElementById('auth-name-chip').textContent = record.value.display || pendingUsername;
+        document.getElementById('auth-name-chip').textContent = pendingLegacyDisplay;
         document.getElementById('set-password-input').value = '';
         document.getElementById('set-password-confirm').value = '';
         document.getElementById('set-password-error').textContent = '';
@@ -597,8 +634,11 @@ async function checkUsername() {
       }
 
     } else {
-      // Taken by someone else — offer login
-      document.getElementById('auth-login-chip').textContent = record.value.display || pendingUsername;
+      // Taken by someone else — offer login (Firebase Auth if loginId exists, legacy claim otherwise)
+      pendingLegacyOwnerId = record.value.loginId ? null : record.value.playerId;
+      pendingLegacyDisplay = record.value.display || pendingUsername;
+      pendingLoginId = record.value.loginId || null;
+      document.getElementById('auth-login-chip').textContent = pendingLegacyDisplay;
       document.getElementById('login-password-input').value = '';
       document.getElementById('login-error').textContent = '';
       document.getElementById('lobby-username').classList.add('hidden');
@@ -612,7 +652,7 @@ async function checkUsername() {
   }
 }
 
-// ── Step 2a: new user (or legacy same-device user) sets a password ───────────
+// ── Step 2a: new user (or legacy user upgrading) sets a password ─────────────
 async function submitSetPassword() {
   const pw1 = document.getElementById('set-password-input').value;
   const pw2 = document.getElementById('set-password-confirm').value;
@@ -651,8 +691,8 @@ async function submitSetPassword() {
       return;
     }
 
-    const displayToSave = (pendingLegacyUpgrade && existing.exists && existing.value.display)
-      ? normalizeDisplayName(existing.value.display)
+    const displayToSave = (pendingLegacyUpgrade && (pendingLegacyDisplay || (existing.exists && existing.value.display)))
+      ? normalizeDisplayName(pendingLegacyDisplay || existing.value.display)
       : pendingUsername;
 
     const currentUser = auth.currentUser;
@@ -660,7 +700,6 @@ async function submitSetPassword() {
       const credential = firebase.auth.EmailAuthProvider.credential(email, pw1);
       const linked = await currentUser.linkWithCredential(credential);
       myPlayerId = linked.user.uid;
-      // Force refresh so RTDB immediately sees sign_in_provider == 'password'
       await linked.user.getIdToken(true);
     } else {
       const created = await auth.createUserWithEmailAndPassword(email, pw1);
@@ -668,27 +707,27 @@ async function submitSetPassword() {
       myPlayerId = created.user.uid;
     }
 
-    const accountData = { playerId: myPlayerId, display: displayToSave };
-    let taken = false;
-    await ref.transaction(current => {
-      if (current !== null && current.playerId !== myPlayerId) {
-        taken = true;
-        return;
-      }
-      return accountData;
-    });
-
-    if (taken) {
+    // Writing without passwordHash/claim removes legacy passwordHash automatically on upgrade
+    const accountData = { playerId: myPlayerId, display: displayToSave, loginId: email };
+    try {
+      await ref.set(accountData);
+    } catch (writeErr) {
       if (createdNewUser) {
         await createdNewUser.delete().catch(() => { });
       }
-      btn.disabled = false;
-      errEl.textContent = 'That username was just taken. Try another.';
-      setTimeout(backToUsername, 1500);
-      return;
+      if (writeErr && String(writeErr.code || '').toLowerCase().includes('permission')) {
+        btn.disabled = false;
+        errEl.textContent = 'That username was just taken. Try another.';
+        setTimeout(backToUsername, 1500);
+        return;
+      }
+      throw writeErr;
     }
 
     pendingLegacyUpgrade = false;
+    pendingLegacyOwnerId = null;
+    pendingLegacyDisplay = '';
+    pendingLoginId = null;
     setPasswordPromptMode(false);
     btn.disabled = false;
     await finishLogin(displayToSave);
@@ -711,20 +750,67 @@ async function submitLogin() {
   btn.disabled = true;
   errEl.textContent = 'Checking...';
 
+  const key = nameKey(pendingUsername);
+
   try {
-    const email = usernameToEmail(pendingUsername);
+    await ensureAuthReady();
+    const record = await readUsernameRecord(pendingUsername);
+
+    if (!record.exists) {
+      btn.disabled = false;
+      errEl.textContent = '';
+      await checkUsername();
+      return;
+    }
+
+    const canonicalName = normalizeDisplayName(record.value.display || pendingLegacyDisplay || pendingUsername);
+    const loginId = record.value.loginId || pendingLoginId;
+
+    // Legacy account (no loginId yet): verify old password server-side via the RTDB claim rule
+    if (!loginId) {
+      const oldHash = await hashLegacyPassword(pw);
+      const previousPlayerId = record.value.playerId || pendingLegacyOwnerId;
+
+      try {
+        await db.ref('usernames/' + key).set({
+          playerId: myPlayerId,
+          display: canonicalName,
+          passwordHash: oldHash,
+          claim: oldHash + ':' + myPlayerId
+        });
+      } catch (claimErr) {
+        btn.disabled = false;
+        errEl.textContent = 'Incorrect password. Try again.';
+        console.warn('Legacy account claim rejected', claimErr);
+        return;
+      }
+
+      // Claim succeeded — preserve old rating/stats, then prompt user to set a Firebase Auth password
+      if (previousPlayerId && previousPlayerId !== myPlayerId) {
+        await transferProfileToCurrentUser(previousPlayerId, myPlayerId, canonicalName);
+      }
+
+      pendingLegacyUpgrade = true;
+      pendingLegacyDisplay = canonicalName;
+      pendingLegacyOwnerId = null;
+      pendingLoginId = null;
+      btn.disabled = false;
+      errEl.textContent = '';
+      setPasswordPromptMode(true);
+      document.getElementById('auth-name-chip').textContent = canonicalName;
+      document.getElementById('set-password-input').value = '';
+      document.getElementById('set-password-confirm').value = '';
+      document.getElementById('set-password-error').textContent = '';
+      document.getElementById('lobby-login-password').classList.add('hidden');
+      document.getElementById('lobby-set-password').classList.remove('hidden');
+      document.getElementById('set-password-input').focus();
+      return;
+    }
+
+    // Modern Firebase Auth account: verify password on Google's servers
+    const email = resolveLoginEmail(loginId, canonicalName);
     const cred = await auth.signInWithEmailAndPassword(email, pw);
     myPlayerId = cred.user.uid;
-
-    const record = await readUsernameRecord(pendingUsername);
-    const canonicalName = record.exists
-      ? normalizeDisplayName(record.value.display || pendingUsername)
-      : normalizeDisplayName(pendingUsername);
-
-    // Ensure the username registry entry exists for this UID (never overwrite another user's entry)
-    if (!record.exists) {
-      await db.ref('usernames/' + nameKey(canonicalName)).set({ playerId: myPlayerId, display: canonicalName });
-    }
 
     btn.disabled = false;
     await finishLogin(canonicalName);
@@ -742,13 +828,15 @@ async function finishLogin(name) {
   // Release old username if different (and it was owned by the same signed-in UID)
   if (myUsername && myUsername !== safeName && !isGuest) {
     const oldKey = nameKey(myUsername);
-    try {
-      const oldSnap = await db.ref('usernames/' + oldKey).once('value');
-      if (oldSnap.exists() && oldSnap.val().playerId === myPlayerId) {
-        await db.ref('usernames/' + oldKey).remove();
+    if (USERNAME_KEY_RE.test(oldKey)) {
+      try {
+        const oldSnap = await db.ref('usernames/' + oldKey + '/playerId').once('value');
+        if (oldSnap.exists() && oldSnap.val() === myPlayerId) {
+          await db.ref('usernames/' + oldKey).remove();
+        }
+      } catch (err) {
+        console.warn('Could not remove old username from Firebase', err);
       }
-    } catch (err) {
-      console.warn('Could not remove old username from Firebase', err);
     }
   }
 
@@ -783,6 +871,9 @@ function backToUsername() {
   pendingUsername = '';
   pendingGuestUpgrade = false; // don't transfer stats if user backed out
   pendingLegacyUpgrade = false;
+  pendingLegacyOwnerId = null;
+  pendingLegacyDisplay = '';
+  pendingLoginId = null;
 }
 
 async function showLobbyMain(name) {
@@ -825,6 +916,9 @@ function changeUsername() {
   document.getElementById('username-error').textContent = '';
   pendingUsername = '';
   pendingLegacyUpgrade = false;
+  pendingLegacyOwnerId = null;
+  pendingLegacyDisplay = '';
+  pendingLoginId = null;
 }
 
 async function initLobby() {
@@ -832,17 +926,17 @@ async function initLobby() {
   lobbyInitialized = true;
   localStorage.removeItem('ttt2_local_accounts'); // Clean up old legacy local accounts
   if (myUsername) {
-    const key = nameKey(myUsername);
     try {
-      const snap = await db.ref('usernames/' + key).once('value');
-      if (snap.exists() && snap.val().playerId === myPlayerId) {
+      const record = await readUsernameRecord(myUsername);
+      if (record.exists && record.value.playerId === myPlayerId) {
         isGuest = false;
-        if (auth.currentUser && !auth.currentUser.isAnonymous) {
-          showLobbyMain(myUsername);
+        if (record.value.loginId && auth.currentUser && !auth.currentUser.isAnonymous) {
+          showLobbyMain(record.value.display || myUsername);
         } else {
-          // Legacy same-device anonymous user — prompt them to set a Firebase Auth password
-          pendingUsername = normalizeDisplayName(snap.val().display || myUsername);
+          // Legacy same-device account (no loginId yet) — prompt user to set a Firebase Auth password
+          pendingUsername = normalizeDisplayName(record.value.display || myUsername);
           pendingLegacyUpgrade = true;
+          pendingLegacyDisplay = pendingUsername;
           setPasswordPromptMode(true);
           document.getElementById('auth-name-chip').textContent = pendingUsername;
           document.getElementById('set-password-input').value = '';
@@ -1070,41 +1164,43 @@ function closeLB(e) { if (e.target === document.getElementById('lb-modal')) clos
 async function fetchLeaderboard() {
   const listEl = document.getElementById('lb-list');
   listEl.innerHTML = '<div class="lb-loading">Loading...</div>';
-  // Fetch all players without ordering (avoids needing a Firebase index)
-  const [playersSnap, usernamesSnap] = await Promise.all([
-    db.ref('players').once('value'),
-    db.ref('usernames').once('value')
-  ]);
+  // Fetch players only (usernames root is intentionally non-readable so passwordHash cannot leak)
+  const playersSnap = await db.ref('players').once('value');
   if (!playersSnap.exists()) { listEl.innerHTML = '<div class="lb-loading">No players yet.</div>'; return; }
 
-  const validPlayerIds = new Set();
-  const displayNames = {};
-  if (usernamesSnap.exists()) {
-    usernamesSnap.forEach(child => {
-      const data = child.val() || {};
-      if (data.playerId) {
-        validPlayerIds.add(data.playerId);
-        displayNames[data.playerId] = normalizeDisplayName(data.display || data.username || '');
-      }
-    });
-  }
-
-  const rows = [];
+  const candidates = [];
   playersSnap.forEach(child => {
-    const val = child.val();
+    const val = child.val() || {};
     const pid = child.key;
-    // Only show profiles that are associated with an active username, meaning they aren't orphaned,
-    // and have played at least one rated game.
-    if (validPlayerIds.has(pid) && (val.wins || val.losses || val.draws)) {
-      rows.push({
-        id: pid,
-        ...val,
-        displayName: displayNames[pid] || normalizeDisplayName(val.username || ''),
-        isMe: pid === myPlayerId
-      });
+    const uname = normalizeDisplayName(val.username || '');
+    if (uname && (val.wins || val.losses || val.draws)) {
+      candidates.push({ id: pid, ...val, username: uname });
     }
   });
 
+  if (candidates.length === 0) { listEl.innerHTML = '<div class="lb-loading">No rated games played yet.</div>'; return; }
+
+  // Verify active ownership via per-field reads (usernames/<key>/playerId and /display) to filter orphaned profiles
+  const checks = await Promise.all(candidates.map(async p => {
+    const key = nameKey(p.username);
+    if (!USERNAME_KEY_RE.test(key)) return null;
+    try {
+      const [ownerSnap, displaySnap] = await Promise.all([
+        db.ref('usernames/' + key + '/playerId').once('value'),
+        db.ref('usernames/' + key + '/display').once('value')
+      ]);
+      if (ownerSnap.exists() && ownerSnap.val() === p.id) {
+        return {
+          ...p,
+          displayName: displaySnap.exists() ? normalizeDisplayName(displaySnap.val()) : p.username,
+          isMe: p.id === myPlayerId
+        };
+      }
+    } catch (_) { }
+    return null;
+  }));
+
+  const rows = checks.filter(Boolean);
   if (rows.length === 0) { listEl.innerHTML = '<div class="lb-loading">No rated games played yet.</div>'; return; }
 
   // Now simply sort without additive dedup (orphaned stale profiles are filtered out above)

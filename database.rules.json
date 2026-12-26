@@ -3,31 +3,52 @@
     ".read": false,
     ".write": false,
     "usernames": {
-      ".read": "auth != null",
       "$key": {
-        ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && ((!newData.exists() && data.child('playerId').val() == auth.uid) || (newData.exists() && (!data.exists() || data.child('playerId').val() == auth.uid) && newData.child('playerId').val() == auth.uid))",
-        ".validate": "newData.hasChildren(['playerId', 'display']) && newData.child('playerId').isString() && newData.child('display').isString() && newData.child('display').val().length >= 2 && newData.child('display').val().length <= 16",
-        "$other": {
-          ".validate": false
-        }
+        "playerId": {
+          ".read": "auth != null"
+        },
+        "display": {
+          ".read": "auth != null"
+        },
+        "loginId": {
+          ".read": "auth != null"
+        },
+        ".write": "auth != null && ((!data.exists() && newData.child('playerId').val() === auth.uid && newData.child('loginId').isString() && !newData.child('passwordHash').exists()) || (data.child('playerId').val() === auth.uid && (!newData.exists() || (newData.child('playerId').val() === auth.uid && (!newData.child('passwordHash').exists() || newData.child('passwordHash').val() === data.child('passwordHash').val())))) || (data.child('passwordHash').isString() && !data.child('loginId').exists() && newData.child('claim').val() === data.child('passwordHash').val() + ':' + auth.uid && newData.child('playerId').val() === auth.uid && newData.child('passwordHash').val() === data.child('passwordHash').val() && (!data.child('display').exists() || newData.child('display').val() === data.child('display').val()) && !newData.child('loginId').exists()))",
+        ".validate": "$key.matches(/^[a-z0-9_]{2,16}$/) && newData.child('playerId').isString() && newData.child('display').isString() && newData.child('display').val().length <= 16"
       }
     },
     "players": {
       ".read": "auth != null",
       "$uid": {
-        ".write": "auth != null && auth.uid == $uid"
+        ".write": "auth != null && auth.uid === $uid",
+        "rating": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000"
+        },
+        "wins": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "losses": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "draws": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "username": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        }
+      }
+    },
+    "rooms": {
+      "$roomId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('hostId').val() === auth.uid || data.child('guestId').val() === auth.uid || (!data.child('guestId').exists() && data.child('status').val() === 'waiting'))",
+        ".validate": "$roomId.matches(/^[A-Z0-9]{6}$/)"
       }
     },
     "matchmaking": {
       "pending": {
         ".read": "auth != null",
         ".write": "auth != null"
-      }
-    },
-    "rooms": {
-      "$roomId": {
-        ".read": "auth != null",
-        ".write": "auth != null && (!data.exists() || data.child('hostId').val() == auth.uid || data.child('guestId').val() == auth.uid || (!data.child('guestId').exists() && data.child('status').val() == 'waiting'))"
       }
     }
   }
