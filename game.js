@@ -337,7 +337,7 @@ function renderShopModal() {
       accountBar.classList.remove('hidden');
       accountBar.classList.add('guest');
       accountBar.innerHTML =
-        '<span>Sign in to link your purchase automatically (no manual username typing).</span>' +
+        '<span>Sign in to link your purchase automatically.</span>' +
         '<button class="shop-account-action" onclick="upgradeFromShop()">' + (isGuest ? 'Create Account' : 'Log In') + '</button>';
     }
   }
