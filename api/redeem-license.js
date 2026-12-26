@@ -5,7 +5,7 @@
 //
 // Required Vercel Environment Variables:
 //   - GUMROAD_PRODUCT_ID             (already configured)
-//   - FIREBASE_SERVICE_ACCOUNT_JSON  (Firebase Console → Project Settings → Service Accounts → Generate new private key)
+//   - FIREBASE_SERVICE_ACCOUNT       (or FIREBASE_SERVICE_ACCOUNT_JSON)
 //
 // Optional Vercel Environment Variables:
 //   - FIREBASE_DATABASE_URL          (defaults to tictactoetwo-0501 RTDB URL)
@@ -23,13 +23,13 @@ function base64UrlEncode(input) {
 }
 
 function parseServiceAccount() {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) {
-    throw new Error('Missing FIREBASE_SERVICE_ACCOUNT_JSON environment variable.');
+    throw new Error('Missing FIREBASE_SERVICE_ACCOUNT / FIREBASE_SERVICE_ACCOUNT_JSON environment variable.');
   }
   const parsed = JSON.parse(raw);
   if (!parsed.client_email || !parsed.private_key) {
-    throw new Error('FIREBASE_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+    throw new Error('FIREBASE_SERVICE_ACCOUNT JSON is missing client_email or private_key.');
   }
   // Handle escaped newlines if pasted as a single line
   parsed.private_key = String(parsed.private_key).replace(/\\n/g, '\n');
