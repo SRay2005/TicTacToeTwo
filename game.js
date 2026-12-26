@@ -35,9 +35,7 @@ const db = firebase.database();
 // (only your server/webhook via Firebase Admin SDK should write { active: true }).
 const MONETIZATION_CONFIG = {
   supporterPriceUSD: '$4.99',
-  supporterPriceINR: '₹399',
   checkoutUrlUSD: 'https://sannidhya7.gumroad.com/l/moowl?wanted=true',
-  checkoutUrlINR: '',   // e.g. https://rzp.io/l/... (Razorpay Payment Link)
   buyMeACoffeeUrl: 'https://buymeacoffee.com/cap10d'
 };
 
@@ -221,7 +219,7 @@ function openExternalSupportUrl(url, label) {
   }
 }
 
-function openSupporterCheckout(currency) {
+function openSupporterCheckout() {
   const feedbackEl = document.getElementById('shop-feedback');
   if (!isSignedInMember()) {
     if (feedbackEl) {
@@ -229,12 +227,9 @@ function openSupporterCheckout(currency) {
     }
     return;
   }
-  const url = currency === 'inr' ? MONETIZATION_CONFIG.checkoutUrlINR : MONETIZATION_CONFIG.checkoutUrlUSD;
-  const label = currency === 'inr'
-    ? 'INR checkout (' + MONETIZATION_CONFIG.supporterPriceINR + ')'
-    : 'USD checkout (' + MONETIZATION_CONFIG.supporterPriceUSD + ')';
-  if (!String(url || '').trim()) {
-    openExternalSupportUrl('', label);
+  const url = String(MONETIZATION_CONFIG.checkoutUrlUSD || '').trim();
+  if (!url) {
+    openExternalSupportUrl('', 'USD checkout (' + MONETIZATION_CONFIG.supporterPriceUSD + ')');
     return;
   }
   try {
@@ -242,7 +237,7 @@ function openSupporterCheckout(currency) {
     if (!finalUrl) return;
     window.open(finalUrl, '_blank', 'noopener,noreferrer');
   } catch (_) {
-    if (feedbackEl) feedbackEl.textContent = 'Invalid ' + label + ' URL in MONETIZATION_CONFIG.';
+    if (feedbackEl) feedbackEl.textContent = 'Invalid checkout URL in MONETIZATION_CONFIG.';
   }
 }
 
@@ -331,7 +326,7 @@ function openShop() {
   const modal = document.getElementById('shop-modal');
   if (!modal) return;
   const pill = document.getElementById('shop-price-pill');
-  if (pill) pill.textContent = MONETIZATION_CONFIG.supporterPriceUSD + ' · ' + MONETIZATION_CONFIG.supporterPriceINR;
+  if (pill) pill.textContent = MONETIZATION_CONFIG.supporterPriceUSD;
   const fb = document.getElementById('shop-feedback');
   if (fb) fb.textContent = '';
   const redeemRow = document.getElementById('shop-redeem-row');
@@ -399,7 +394,7 @@ function renderShopModal() {
     } else {
       statusEl.className = 'shop-status-bar';
       statusEl.textContent = 'Free tier: 2 themes, classic marks & audio. Unlock everything forever for ' +
-        MONETIZATION_CONFIG.supporterPriceUSD + ' / ' + MONETIZATION_CONFIG.supporterPriceINR + '.';
+        MONETIZATION_CONFIG.supporterPriceUSD + '.';
     }
   }
   if (previewBanner) previewBanner.classList.toggle('hidden', !isPreviewingLocked);

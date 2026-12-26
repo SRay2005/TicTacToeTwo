@@ -1381,12 +1381,11 @@ button:hover { border-color: var(--text); color: var(--text); background: var(--
   align-items: stretch;
 }
 .shop-cta-row {
-  flex: 2;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  flex: 1;
+  display: flex;
 }
 .shop-buy-btn {
+  width: 100%;
   padding: 9px 10px;
   font-size: 0.62rem;
   letter-spacing: 0.06em;
@@ -1399,12 +1398,6 @@ button:hover { border-color: var(--text); color: var(--text); background: var(--
   background: var(--active-glow);
 }
 .shop-buy-btn.usd:hover { opacity: 0.92; background: var(--active-glow); color: #111; }
-.shop-buy-btn.inr {
-  border-color: var(--o-color);
-  color: var(--o-color);
-  background: rgba(77,170,255,0.1);
-}
-.shop-buy-btn.inr:hover { background: rgba(77,170,255,0.18); color: var(--o-color); }
 
 .shop-coffee-btn {
   flex: 1;
