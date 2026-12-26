@@ -114,6 +114,15 @@
         </div>
         <button class="shop-coffee-btn" onclick="openBuyMeACoffee()">☕ Buy Me a Coffee</button>
       </div>
+
+      <div id="shop-redeem-wrap" class="shop-redeem-wrap">
+        <button type="button" id="shop-redeem-toggle" class="shop-redeem-toggle" onclick="toggleLicenseRedeem()">Already bought on Gumroad? Redeem license key →</button>
+        <div id="shop-redeem-row" class="shop-redeem-row hidden">
+          <input id="shop-license-input" type="text" class="shop-license-input" placeholder="XXXXXXXX-XXXXXXXX-XXXXXXXX-XXXXXXXX"
+            autocomplete="off" spellcheck="false" onkeydown="if(event.key==='Enter') redeemLicenseKey()" />
+          <button type="button" id="shop-redeem-btn" class="shop-redeem-btn" onclick="redeemLicenseKey()">Redeem</button>
+        </div>
+      </div>
       <p id="shop-feedback" class="shop-feedback"></p>
     </div>
   </div>

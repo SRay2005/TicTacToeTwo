@@ -36,7 +36,7 @@ const db = firebase.database();
 const MONETIZATION_CONFIG = {
   supporterPriceUSD: '$4.99',
   supporterPriceINR: '₹399',
-  checkoutUrlUSD: '',   // e.g. https://buy.stripe.com/... or Lemon Squeezy / Gumroad URL
+  checkoutUrlUSD: 'https://sannidhya7.gumroad.com/l/moowl?wanted=true',
   checkoutUrlINR: '',   // e.g. https://rzp.io/l/... (Razorpay Payment Link)
   buyMeACoffeeUrl: 'https://buymeacoffee.com/cap10d'
 };
@@ -250,6 +250,83 @@ function openBuyMeACoffee() {
   openExternalSupportUrl(MONETIZATION_CONFIG.buyMeACoffeeUrl, 'Buy Me a Coffee');
 }
 
+function toggleLicenseRedeem() {
+  const row = document.getElementById('shop-redeem-row');
+  const toggle = document.getElementById('shop-redeem-toggle');
+  if (!row) return;
+  const willShow = row.classList.contains('hidden');
+  row.classList.toggle('hidden', !willShow);
+  if (toggle) {
+    toggle.textContent = willShow
+      ? 'Hide license key input'
+      : 'Already bought on Gumroad? Redeem license key →';
+  }
+  if (willShow) {
+    const input = document.getElementById('shop-license-input');
+    if (input) input.focus();
+  }
+}
+
+async function redeemLicenseKey() {
+  const input = document.getElementById('shop-license-input');
+  const btn = document.getElementById('shop-redeem-btn');
+  const feedbackEl = document.getElementById('shop-feedback');
+  if (!input || !btn) return;
+
+  if (!isSignedInMember()) {
+    if (feedbackEl) {
+      feedbackEl.textContent = 'Create or log in to an account first so your Supporter Pack links to your account.';
+    }
+    return;
+  }
+
+  const licenseKey = input.value.trim();
+  if (!licenseKey) {
+    if (feedbackEl) feedbackEl.textContent = 'Paste the license key from your Gumroad receipt first.';
+    input.focus();
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  if (feedbackEl) feedbackEl.textContent = '';
+
+  try {
+    const idToken = await auth.currentUser.getIdToken();
+    const res = await fetch('/api/redeem-license', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + idToken
+      },
+      body: JSON.stringify({ licenseKey })
+    });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok) {
+      if (feedbackEl) feedbackEl.textContent = data.error || 'Could not redeem that license key.';
+      return;
+    }
+
+    input.value = '';
+    await refreshSupporterStatus();
+    renderShopModal();
+    if (myUsername) refreshLobbyRating();
+    const fb = document.getElementById('shop-feedback');
+    if (fb) {
+      fb.textContent = data.alreadyUnlocked
+        ? 'Your account already has Supporter Pack unlocked!'
+        : '✦ Supporter Pack unlocked! All themes, marks, sound packs, and flair are now yours.';
+    }
+  } catch (err) {
+    console.error('License redemption request failed', err);
+    if (feedbackEl) feedbackEl.textContent = 'Network error while verifying key. Please try again.';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Redeem';
+  }
+}
+
 function openShop() {
   const modal = document.getElementById('shop-modal');
   if (!modal) return;
@@ -257,6 +334,10 @@ function openShop() {
   if (pill) pill.textContent = MONETIZATION_CONFIG.supporterPriceUSD + ' · ' + MONETIZATION_CONFIG.supporterPriceINR;
   const fb = document.getElementById('shop-feedback');
   if (fb) fb.textContent = '';
+  const redeemRow = document.getElementById('shop-redeem-row');
+  const redeemToggle = document.getElementById('shop-redeem-toggle');
+  if (redeemRow) redeemRow.classList.add('hidden');
+  if (redeemToggle) redeemToggle.textContent = 'Already bought on Gumroad? Redeem license key →';
   activeCosmetics = { ...ownedCosmetics };
   isPreviewingLocked = false;
   renderShopModal();
@@ -323,6 +404,8 @@ function renderShopModal() {
   }
   if (previewBanner) previewBanner.classList.toggle('hidden', !isPreviewingLocked);
   if (ctaRow) ctaRow.classList.toggle('hidden', isSupporter);
+  const redeemWrap = document.getElementById('shop-redeem-wrap');
+  if (redeemWrap) redeemWrap.classList.toggle('hidden', isSupporter);
 
   const accountBar = document.getElementById('shop-account-bar');
   if (accountBar) {

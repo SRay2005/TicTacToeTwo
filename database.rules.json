@@ -56,6 +56,10 @@
       "$uid": {
         ".write": false
       }
+    },
+    "licenseKeys": {
+      ".read": false,
+      ".write": false
     }
   }
 }
