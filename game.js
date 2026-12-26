@@ -409,7 +409,8 @@ auth.onAuthStateChanged(user => {
   }
 });
 
-const AUTH_EMAIL_DOMAIN = 'ttt2.invalid';
+const AUTH_EMAIL_DOMAIN = 'tictactoetwo-0501.firebaseapp.com';
+const AUTH_PASSWORD_PREFIX = 'ttt2:';
 const USERNAME_KEY_RE = /^[a-z0-9_]{2,16}$/;
 
 function escapeHtml(str) {
@@ -429,14 +430,18 @@ function nameKey(name) {
   return normalizeDisplayName(name).toLowerCase().replace(/[^a-z0-9_]/g, '_');
 }
 
-function usernameToEmail(name) {
-  return nameKey(name) + '@' + AUTH_EMAIL_DOMAIN;
+function generateLoginId() {
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function resolveLoginEmail(loginId, name) {
-  const raw = String(loginId || '').trim();
-  if (raw.includes('@')) return raw;
-  return usernameToEmail(raw || name);
+function loginIdToEmail(loginId) {
+  return `${loginId}@${AUTH_EMAIL_DOMAIN}`;
+}
+
+function formatAuthPassword(password) {
+  return AUTH_PASSWORD_PREFIX + password;
 }
 
 // Used ONLY for one-time server-verified claim of legacy accounts (never stored for new accounts)
@@ -669,7 +674,9 @@ async function submitSetPassword() {
 
   pendingUsername = normalizeDisplayName(pendingUsername);
   const key = nameKey(pendingUsername);
-  const email = usernameToEmail(pendingUsername);
+  const loginId = generateLoginId();
+  const email = loginIdToEmail(loginId);
+  const authPassword = formatAuthPassword(pw1);
   const ref = db.ref('usernames/' + key);
   let createdNewUser = null;
 
@@ -697,18 +704,18 @@ async function submitSetPassword() {
 
     const currentUser = auth.currentUser;
     if (currentUser && currentUser.isAnonymous) {
-      const credential = firebase.auth.EmailAuthProvider.credential(email, pw1);
+      const credential = firebase.auth.EmailAuthProvider.credential(email, authPassword);
       const linked = await currentUser.linkWithCredential(credential);
       myPlayerId = linked.user.uid;
       await linked.user.getIdToken(true);
     } else {
-      const created = await auth.createUserWithEmailAndPassword(email, pw1);
+      const created = await auth.createUserWithEmailAndPassword(email, authPassword);
       createdNewUser = created.user;
       myPlayerId = created.user.uid;
     }
 
-    // Writing without passwordHash/claim removes legacy passwordHash automatically on upgrade
-    const accountData = { playerId: myPlayerId, display: displayToSave, loginId: email };
+    // Store raw 32-char hex loginId (no @domain); writing without passwordHash/claim removes legacy hash on upgrade
+    const accountData = { playerId: myPlayerId, display: displayToSave, loginId };
     try {
       await ref.set(accountData);
     } catch (writeErr) {
@@ -808,8 +815,8 @@ async function submitLogin() {
     }
 
     // Modern Firebase Auth account: verify password on Google's servers
-    const email = resolveLoginEmail(loginId, canonicalName);
-    const cred = await auth.signInWithEmailAndPassword(email, pw);
+    const email = loginIdToEmail(loginId);
+    const cred = await auth.signInWithEmailAndPassword(email, formatAuthPassword(pw));
     myPlayerId = cred.user.uid;
 
     btn.disabled = false;
