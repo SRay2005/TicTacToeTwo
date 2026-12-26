@@ -68,10 +68,10 @@
     <div class="modal-box shop-modal-box">
       <button class="modal-close" onclick="closeShopBtn()">✕</button>
       <div class="shop-header">
-        <h2 class="modal-title" style="margin-bottom:4px">✦ Supporter Pack</h2>
+        <h2 class="modal-title" style="margin-bottom:0">✦ Supporter Pack</h2>
         <span class="shop-price-pill" id="shop-price-pill">$4.99 · ₹399</span>
       </div>
-      <p class="shop-sub">One-time unlock · 100% cosmetic · zero pay-to-win. Click any locked item to preview it live.</p>
+      <p class="shop-sub">One-time cosmetic unlock · zero pay-to-win. Click any locked item to preview live.</p>
 
       <div id="shop-status-bar" class="shop-status-bar"></div>
       <div id="shop-preview-banner" class="shop-preview-banner hidden">
@@ -79,36 +79,40 @@
         <button class="shop-preview-reset" onclick="resetShopPreview()">Reset</button>
       </div>
 
-      <div class="shop-section">
-        <div class="shop-section-title">Board Themes</div>
-        <div id="shop-themes-grid" class="shop-grid"></div>
-      </div>
-
-      <div class="shop-section">
-        <div class="shop-section-title">Mark Styles</div>
-        <div id="shop-marks-grid" class="shop-grid compact"></div>
-      </div>
-
-      <div class="shop-section">
-        <div class="shop-section-title">Sound Packs <span class="shop-hint">(click to sample)</span></div>
-        <div id="shop-sounds-grid" class="shop-grid compact"></div>
-      </div>
-
-      <div class="shop-section">
-        <div class="shop-section-title">Leaderboard &amp; Name Flair</div>
-        <div id="shop-flair-preview" class="shop-flair-preview"></div>
-        <div id="shop-colors-row" class="shop-colors-row"></div>
+      <div class="shop-sections-grid">
+        <div class="shop-col">
+          <div class="shop-section">
+            <div class="shop-section-title">Board Themes</div>
+            <div id="shop-themes-grid" class="shop-grid"></div>
+          </div>
+          <div class="shop-section">
+            <div class="shop-section-title">Leaderboard &amp; Name Flair</div>
+            <div class="shop-flair-row">
+              <div id="shop-flair-preview" class="shop-flair-preview"></div>
+              <div id="shop-colors-row" class="shop-colors-row"></div>
+            </div>
+          </div>
+        </div>
+        <div class="shop-col">
+          <div class="shop-section">
+            <div class="shop-section-title">Mark Styles</div>
+            <div id="shop-marks-grid" class="shop-grid compact"></div>
+          </div>
+          <div class="shop-section">
+            <div class="shop-section-title">Sound Packs <span class="shop-hint">(click to sample)</span></div>
+            <div id="shop-sounds-grid" class="shop-grid compact"></div>
+          </div>
+        </div>
       </div>
 
       <div id="shop-account-bar" class="shop-account-bar"></div>
 
-      <div id="shop-cta-row" class="shop-cta-row">
-        <button class="shop-buy-btn usd" onclick="openSupporterCheckout('usd')">Unlock · $4.99 USD</button>
-        <button class="shop-buy-btn inr" onclick="openSupporterCheckout('inr')">Unlock · ₹399 INR</button>
-      </div>
-
-      <div class="shop-coffee-row">
-        <button class="shop-coffee-btn" onclick="openBuyMeACoffee()">☕ &nbsp;Just want to support? Buy Me a Coffee</button>
+      <div class="shop-footer-actions">
+        <div id="shop-cta-row" class="shop-cta-row">
+          <button class="shop-buy-btn usd" onclick="openSupporterCheckout('usd')">Unlock · $4.99 USD</button>
+          <button class="shop-buy-btn inr" onclick="openSupporterCheckout('inr')">Unlock · ₹399 INR</button>
+        </div>
+        <button class="shop-coffee-btn" onclick="openBuyMeACoffee()">☕ Buy Me a Coffee</button>
       </div>
       <p id="shop-feedback" class="shop-feedback"></p>
     </div>
@@ -116,12 +120,6 @@
 
   <!-- ── Lobby Screen ───────────────────────────────────────────────── -->
   <div id="lobby-screen">
-    <div class="lobby-bottom-bar">
-      <button id="lobby-sound-toggle" class="sound-toggle bar-btn" onclick="toggleSound()"></button>
-      <button id="lobby-music-toggle" class="music-toggle bar-btn" onclick="toggleMusic()"></button>
-      <button id="lobby-coffee-btn" class="coffee-bar-btn bar-btn" onclick="openBuyMeACoffee()" title="Buy Me a Coffee">☕ Coffee</button>
-      <button class="htp-trigger bar-btn" onclick="openHTP()">how to play?</button>
-    </div>
     <div class="lobby-box">
       <div class="game-title">
         <span class="title-main">Tic · Tac · Toe</span>
@@ -242,11 +240,11 @@
             onclick="closePrivatePicker()">Cancel</button>
         </div>
 
-        <button class="lobby-btn leaderboard-btn" style="margin-top:10px" onclick="openLB()">🏆
+        <button class="lobby-btn leaderboard-btn" style="margin-top:8px" onclick="openLB()">🏆
           &nbsp;Leaderboard</button>
 
         <div class="lobby-support-row">
-          <button class="lobby-btn supporter-btn" onclick="openShop()">✦ Themes &amp; Flair <span class="btn-price">$4.99 · ₹399</span></button>
+          <button class="lobby-btn supporter-btn" onclick="openShop()">✦ Themes &amp; Flair <span class="btn-price">· $4.99 · ₹399</span></button>
         </div>
 
         <p id="lobby-error" class="lobby-error"></p>
@@ -269,6 +267,13 @@
         <p class="waiting-dots">Waiting for opponent<span class="dots"></span></p>
         <button class="lobby-btn small" onclick="cancelRoom()">Cancel</button>
       </div>
+    </div>
+
+    <div class="lobby-bottom-bar">
+      <button id="lobby-sound-toggle" class="sound-toggle bar-btn" onclick="toggleSound()"></button>
+      <button id="lobby-music-toggle" class="music-toggle bar-btn" onclick="toggleMusic()"></button>
+      <button id="lobby-coffee-btn" class="coffee-bar-btn bar-btn" onclick="openBuyMeACoffee()" title="Buy Me a Coffee">☕ Coffee</button>
+      <button class="htp-trigger bar-btn" onclick="openHTP()">how to play?</button>
     </div>
   </div>
 
